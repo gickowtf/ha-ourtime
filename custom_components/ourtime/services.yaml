@@ -1,0 +1,127 @@
+add_idea:
+  name: Idee anlegen
+  description: Neue Aktivität im ourTime-Ordner anlegen.
+  fields:
+    title:
+      name: Titel
+      required: true
+      selector:
+        text: {}
+    people:
+      name: Personen oder Gruppen (Namen oder IDs)
+      required: false
+      selector:
+        text:
+          multiple: true
+    include:
+      name: Initiator hinzufügen
+      required: false
+      selector:
+        boolean: {}
+    minutes:
+      name: Minuten
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 1440
+          mode: box
+    repeat:
+      name: Nach Abschluss wieder anbieten
+      required: false
+      selector:
+        boolean: {}
+    category:
+      name: Kategorie-ID
+      required: false
+      selector:
+        text: {}
+log_moment:
+  name: Erlebnis festhalten
+  description: Spontanes Erlebnis ohne geplante Aktivität speichern.
+  fields:
+    title:
+      name: Titel
+      required: true
+      selector:
+        text: {}
+    people:
+      name: Personen oder Gruppen (Namen oder IDs)
+      required: false
+      selector:
+        text:
+          multiple: true
+    include:
+      name: Initiator hinzufügen
+      required: false
+      selector:
+        boolean: {}
+    minutes:
+      name: Minuten
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 1440
+          mode: box
+    category:
+      name: Kategorie-ID
+      required: false
+      selector:
+        text: {}
+complete:
+  name: Aktivität abschließen
+  description: Aktuelle Runde mit der UID aus dem Vorschlag oder der To-do-Liste abschließen.
+  fields:
+    uid:
+      name: UID der aktuellen Runde
+      required: true
+      selector:
+        text: {}
+    people:
+      name: Personen oder Gruppen (Namen oder IDs)
+      required: false
+      selector:
+        text:
+          multiple: true
+    minutes:
+      name: Minuten
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 1440
+          mode: box
+    keep:
+      name: Für fehlende Personen offen lassen
+      required: false
+      selector:
+        boolean: {}
+suggest:
+  name: Idee vorschlagen
+  description: Eine passende Idee mit UID und Teilnehmern als Antwort zurückgeben.
+  fields:
+    people:
+      name: Personen oder Gruppen (Namen oder IDs)
+      required: false
+      selector:
+        text:
+          multiple: true
+    minutes:
+      name: Minuten
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 1440
+          mode: box
+    skip:
+      name: Diese UID überspringen
+      required: false
+      selector:
+        text: {}
+  response:
+    optional: false
+refresh:
+  name: Neu einlesen
+  description: Aktuellen Nextcloud-Stand abrufen.

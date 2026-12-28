@@ -1,0 +1,40 @@
+{
+  "config": {
+    "step": {
+      "connect": {
+        "title": "ourTime · Nextcloud",
+        "description": "Vollständige HTTPS-WebDAV-Adresse des Ordners ourTime angeben, zum Beispiel https://cloud.example.org/remote.php/dav/files/demo/Notizen/ourTime/. Mindestens ein Profil wird benötigt. Schreibzugriff später über Konfigurieren aktivieren.",
+        "data": {
+          "url": "WebDAV-Ordner",
+          "username": "Nextcloud-Benutzername",
+          "password": "App-Passwort"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "WebDAV-Pfad, Zertifikat und Erreichbarkeit prüfen.",
+      "invalid_auth": "Anmeldung fehlgeschlagen.",
+      "invalid_vault": "HTTPS-Pfad, Profil in People, Schema 1 und doppelte IDs prüfen."
+    },
+    "abort": {
+      "single_instance_allowed": "ourTime ist bereits eingerichtet.",
+      "different_path": "Bei einem Ordnerwechsel bitte neu einrichten.",
+      "reconfigure_successful": "Verbindung aktualisiert.",
+      "reauth_successful": "Anmeldung aktualisiert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "ourTime",
+        "description": "Aktiviere Schreiben erst nach der Prüfung. Die persönliche Liste fügt ihren Namensgeber hinzu. In der Karte kannst du die Teilnehmer vor dem Speichern anpassen.",
+        "data": {
+          "write": "Neue Markdown-Dateien schreiben",
+          "owner": "Standardinitiator",
+          "include": "Initiator standardmäßig hinzufügen",
+          "interval": "Abrufintervall in Sekunden"
+        }
+      }
+    }
+  }
+}

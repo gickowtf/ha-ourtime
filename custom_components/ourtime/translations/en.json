@@ -1,0 +1,40 @@
+{
+  "config": {
+    "step": {
+      "connect": {
+        "title": "ourTime · Nextcloud",
+        "description": "Enter the complete HTTPS WebDAV URL of your ourTime folder with at least one profile. Enable writes separately in Configure.",
+        "data": {
+          "url": "WebDAV folder",
+          "username": "Nextcloud username",
+          "password": "App password"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Check WebDAV URL, certificate and connectivity.",
+      "invalid_auth": "Invalid credentials.",
+      "invalid_vault": "Check HTTPS URL, People folder, schema and duplicate IDs."
+    },
+    "abort": {
+      "single_instance_allowed": "Already configured.",
+      "different_path": "Reinstall to change the folder.",
+      "reconfigure_successful": "Connection updated.",
+      "reauth_successful": "Login updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "ourTime",
+        "description": "Verify the lists before enabling writes. Participants can be adjusted in the card.",
+        "data": {
+          "write": "Allow new Markdown files",
+          "owner": "Default initiator",
+          "include": "Include initiator by default",
+          "interval": "Polling interval in seconds"
+        }
+      }
+    }
+  }
+}

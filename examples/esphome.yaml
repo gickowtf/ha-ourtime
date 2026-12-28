@@ -1,0 +1,12 @@
+# In das ESPHome-Gerät mit bestehender API-Verbindung einfügen.
+text_sensor:
+  - platform: homeassistant
+    id: ourtime_idee
+    entity_id: sensor.ourtime_suggestion
+    internal: true
+  - platform: homeassistant
+    id: ourtime_mit
+    entity_id: sensor.ourtime_suggestion_person
+    internal: true
+# Beispiel im vorhandenen Display-Lambda mit eigener Schrift
+# it.printf(0, 0, id(meine_schrift), "%s", id(ourtime_idee).state.c_str());

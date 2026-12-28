@@ -1,0 +1,159 @@
+import { chromium } from "playwright-core";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+const board = JSON.parse(readFileSync(process.argv[2] || "board.json", "utf8"));
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM,
+  args: process.env.CI_SANDBOX
+    ? [
+        "--no-sandbox",
+        "--disable-gpu",
+        "--single-process",
+        "--no-zygote",
+        "--disable-dev-shm-usage",
+      ]
+    : [],
+});
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (err) => errors.push(err));
+  page.setDefaultTimeout(2800);
+  await page.setContent(
+    "<style>body{margin:0;background:#f0f3f5;font:15px Arial,sans-serif}</style>",
+  );
+  await page.addScriptTag({
+    path: "custom_components/ourtime/www/ourtime-card.js",
+  });
+  await page.evaluate((board) => {
+    customElements.define(
+      "ha-icon",
+      class extends HTMLElement {
+        connectedCallback() {
+          queueMicrotask(
+            () =>
+              (this.textContent =
+                {
+                  "mdi:heart-multiple-outline": "♡",
+                  "mdi:refresh": "⟳",
+                  "mdi:check": "✓",
+                  "mdi:weather-sunset": "☼",
+                  "mdi:plus": "+",
+                  "mdi:shuffle-variant": "⇄",
+                  "mdi:book-heart-outline": "♡",
+                }[this.getAttribute("icon")] || "•"),
+          );
+        }
+      },
+    );
+    const card = document.createElement("ourtime-card");
+    window.card = card;
+    window.calls = [];
+    document.body.append(card);
+    card.setConfig({ title: "ourTime" });
+    card.hass = {
+      states: { "sensor.ourtime_board": { state: "3", attributes: board } },
+      callService: async (...a) => window.calls.push(a),
+    };
+  }, board);
+  const click = (label) =>
+    page.getByRole("button", { name: label, exact: true }).click();
+  const widthOk = async () =>
+    assert.equal(
+      await page.evaluate(() =>
+        [
+          ...window.card.shadowRoot.querySelectorAll(
+            ".body,.hero h3,.tools,.statline,.form,.row,.tabs,.item",
+          ),
+        ].every((el) => el.scrollWidth <= el.clientWidth + 1),
+      ),
+      true,
+    );
+  for (const width of [320, 390, 900]) {
+    await page.setViewportSize({ width, height: 800 });
+    await click("Ideen");
+    await widthOk();
+    if (width === 390 && process.env.PREVIEW)
+      await page
+        .locator("ourtime-card")
+        .screenshot({ path: process.env.PREVIEW });
+    await click("Familie");
+    await widthOk();
+    await click("Verlauf");
+    await widthOk();
+    await click("Ideen");
+    await click("Andere Idee");
+    assert.equal(
+      await page.locator(".hero h3").innerText(),
+      board.ideas[1].title,
+    );
+    await click("Erledigt");
+    await widthOk();
+    await click("Alex");
+    await page.getByRole("checkbox").check();
+    await page.getByRole("spinbutton").fill("15");
+    await click("Abschließen");
+    assert.deepEqual(await page.evaluate(() => window.calls.at(-1)), [
+      "ourtime",
+      "complete",
+      { uid: board.ideas[1].uid, people: ["c"], keep: true, minutes: 15 },
+    ]);
+    await click("Neue Idee");
+    await page.getByRole("textbox").fill("Schach & Spaß");
+    await click("Sam");
+    await page.getByRole("checkbox").check();
+    await widthOk();
+    await click("Speichern");
+    assert.deepEqual(await page.evaluate(() => window.calls.at(-1)), [
+      "ourtime",
+      "add_idea",
+      {
+        people: ["c"],
+        title: "Schach & Spaß",
+        category: "",
+        include: true,
+        repeat: true,
+      },
+    ]);
+    await click("Erlebnis");
+    await click("Noa");
+    await page.getByRole("textbox").fill("Buch");
+    await click("Speichern");
+    assert.equal(
+      await page.evaluate(() => window.calls.at(-1)[1]),
+      "log_moment",
+    );
+    await page.getByLabel("Perspektive").selectOption("d");
+    assert.equal(await page.locator(".hero").count(), 0);
+    await page.getByLabel("Perspektive").selectOption("");
+    console.log(
+      "PASS tabs, draft, service calls, person filter, layout at",
+      width,
+    );
+  }
+  await page.evaluate(() => window.card.setConfig({ read_only: true }));
+  assert.equal(await page.getByRole("button", { name: "Erledigt" }).count(), 0);
+  await page.evaluate(() => {
+    const editor = window.card.constructor.getConfigElement();
+    editor.setConfig({ type: "custom:ourtime-card" });
+    editor.hass = window.card.api;
+    editor.addEventListener("config-changed", (e) => {
+      window.result = e.detail.config;
+    });
+    document.body.append(editor);
+  });
+  await page.getByLabel("Startansicht").selectOption("b");
+  await page.getByLabel("Zeitbudget beim Öffnen").selectOption("15");
+  await page.getByRole("checkbox").check();
+  assert.deepEqual(await page.evaluate(() => window.result), {
+    type: "custom:ourtime-card",
+    person: "b",
+    minutes: 15,
+    read_only: true,
+  });
+  console.log("PASS visual editor");
+  assert.deepEqual(errors, []);
+  console.log("PASS read-only and no page errors");
+} finally {
+  await browser.close();
+}

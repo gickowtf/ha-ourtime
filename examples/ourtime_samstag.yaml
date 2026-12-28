@@ -1,0 +1,17 @@
+# Optional zusammen mit ourtime_push.yaml. Uhrzeit und Wochentage anpassen.
+automation:
+  - alias: "ourTime · Samstagsidee"
+    id: ourtime_saturday_v1
+    triggers:
+      - trigger: time
+        at: "10:00:00"
+    conditions:
+      - condition: time
+        weekday: [sat]
+      - condition: numeric_state
+        entity_id: sensor.ourtime_open
+        above: 0
+    actions:
+      - action: script.turn_on
+        target:
+          entity_id: script.ourtime_vorschlag

@@ -1,0 +1,4 @@
+{# Für das Textfeld einer vorhandenen Pixoo-Seite #}
+{% set idee = states('sensor.ourtime_suggestion') %}
+{% set mit = states('sensor.ourtime_suggestion_person') %}
+{{ (idee ~ (' · ' ~ mit if mit not in ['unknown','unavailable',''] else '')) if idee not in ['unknown','unavailable',''] else 'ourTime' }}

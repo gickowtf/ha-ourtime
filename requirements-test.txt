@@ -1,0 +1,17 @@
+homeassistant==2026.12.3
+pytest
+ruff
+hassil==3.13.1
+gazetteer-matcher==1.1.0
+home-assistant-frontend==20261125.7
+home-assistant-intents==2026.12.1
+aiohasupervisor==0.11.0
+async-timeout==5.0.1
+ha-ffmpeg==3.2.2
+infrared-protocols==10.9.0
+mutagen==1.48.1
+numpy==2.5.5
+pymicro-vad==1.0.1
+pyspeex-noise==1.0.2
+pyturbojpeg==1.8.3
+rf-protocols==4.3.0

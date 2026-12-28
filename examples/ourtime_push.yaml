@@ -1,0 +1,60 @@
+# Optionales Paket. Vor dem Einbinden den Benachrichtigungsdienst zweimal ersetzen.
+script:
+  ourtime_vorschlag:
+    alias: "ourTime · Idee aufs iPhone"
+    mode: restart
+    sequence:
+      - action: ourtime.suggest
+        response_variable: idea
+      - condition: template
+        value_template: "{{ idea.found }}"
+      - variables:
+          done: "{{ 'OURTIME_DONE_' ~ context.id }}"
+          other: "{{ 'OURTIME_OTHER_' ~ context.id }}"
+          later: "{{ 'OURTIME_LATER_' ~ context.id }}"
+          can_finish: "{{ (idea.people | length > 0) and state_attr('sensor.ourtime_board', 'writable') == true }}"
+      - action: notify.mobile_app_mein_iphone
+        data:
+          title: "Zeit füreinander?"
+          message: "{{ idea.message }}"
+          data:
+            tag: ourtime
+            actions: >-
+              {{ ([{'action': done, 'title': 'Zusammen erledigt', 'authenticationRequired': true}] if can_finish else [])
+                  + [{'action': other, 'title': 'Andere Idee'}, {'action': later, 'title': 'Heute nicht'}] }}
+      - wait_for_trigger:
+          - trigger: event
+            event_type: mobile_app_notification_action
+            event_data:
+              action: "{{ done }}"
+            id: done
+          - trigger: event
+            event_type: mobile_app_notification_action
+            event_data:
+              action: "{{ other }}"
+            id: other
+          - trigger: event
+            event_type: mobile_app_notification_action
+            event_data:
+              action: "{{ later }}"
+            id: later
+        timeout: "02:00:00"
+        continue_on_timeout: false
+      - choose:
+          - conditions: "{{ wait.trigger.id == 'done' and can_finish }}"
+            sequence:
+              - action: ourtime.complete
+                data:
+                  uid: "{{ idea.uid }}"
+          - conditions: "{{ wait.trigger.id == 'other' }}"
+            sequence:
+              - action: ourtime.suggest
+                data:
+                  skip: "{{ idea.uid }}"
+                response_variable: alt
+              - action: notify.mobile_app_mein_iphone
+                data:
+                  title: "Noch eine Idee"
+                  message: "{{ alt.message if alt.found else 'Gerade ist keine weitere Idee offen.' }}"
+                  data:
+                    tag: ourtime

@@ -1,0 +1,33 @@
+# Testbericht · ourTime für Home Assistant 0.1.0
+
+## Geprüft
+
+- Neun bestandene Python-Tests zu Kalenderterminen, Teilnahmelisten, Gruppen, Archivierung, Zeitbudget, Rücknahme, Markdown, WebDAV und fehlerhaften Eingaben.
+- Home Assistant Core 2026.12.3 unter Python 3.14 mit isolierter Konfiguration und einem temporären HTTPS-WebDAV-Server. Verbindung, fehlerhaftes Passwort, Schreibschutz, Benutzerberechtigungen, ETag-Wiederverwendung, neue Profile, gemeinsame Abschlüsse, Folgezyklen, veraltete UIDs, spontane Erlebnisse, Auswertungen und Entladen liefen erfolgreich. Die JS-Ressource wurde im Frontend registriert und per HTTP abgerufen.
+- Der deutsche Assist-Agent verarbeitete vier Texteingaben. Das optionale Push-Skript wurde mit einem simulierten Benachrichtigungsdienst und drei verschiedenen Rückmeldungen getestet. Auch das Paket für die Samstagsidee wurde im Test geladen.
+- Chromium mit Playwright und den echten Board-Attributen aus dem Core-Test. Bei 320, 390 und 900 CSS-Pixeln wurden Navigation, Auswahl, Formulare und Aktionsdaten geprüft. Auch der visuelle Editor und die schreibgeschützte Anzeige bestanden die Tests. Die HA-Kartenelemente, Icons und Serviceaufrufe waren im Browser simuliert.
+- Der Originalcode des Obsidian-Plugins 0.1.2 las 13 Testdateien mit fünf Erlebnissen und drei noch offenen Ideen. Die nächste Schachrunde war offen. In Gegenrichtung las die HA-Integration sechs vom Plugin erzeugte Markdown-Dateien. Die Obsidian-YAML-Funktionen stammten dabei aus dem Testadapter des Plugins.
+- Ruff und die JavaScript-Syntaxprüfung liefen ohne Fehler. Die Testumgebung meldete die üblichen Hinweise zu benutzerdefinierten Integrationen, Netzwerkadapter-Simulation, optionaler Kompression und veralteten Funktionen in Testabhängigkeiten.
+
+## Grenzen
+
+Kein Zugriff auf ein produktives System. Die Tests ersetzen keinen Test mit einer konkreten Nextcloud-Installation, einem realen iPhone oder Mikrofon, einem Pixoo64, einem ESPHome-Display oder einem vollständigen Lovelace-Dashboard. Das Repository wurde nicht bei HACS veröffentlicht oder von HACS geprüft. Ältere HA-Versionen wurden nicht getestet.
+
+## Tests aus dem Quellpaket wiederholen
+
+In einer eigenen Entwicklungsumgebung mit Python 3.14, OpenSSL, Node.js, npm und den Systembibliotheken für Home Assistant und Chromium ausführen. Für die HA-Bildverarbeitung kann libturbojpeg erforderlich sein. Der Integrationstest verwendet lokal Port 19171 sowie einen dynamisch gewählten HTTPS-Port. Die Netzwerkadapter werden für den Test ausgeblendet.
+
+```bash
+python3.14 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-test.txt
+python -m pytest -q tests/test_model.py
+python tests/core.py generated.json
+npm install
+npx playwright-core install chromium
+node tests/card.mjs board.json
+ruff check custom_components tools tests
+node --check custom_components/ourtime/www/ourtime-card.js
+```
+
+Die beiden JSON-Dateien enthalten synthetische Testdaten. Mit der Umgebungsvariable CHROMIUM kann ein vorhandenes Chromium gewählt werden. Der zusätzliche Vergleich mit dem originalen Obsidian-Code erfordert separat den Quellcode von ourTime 0.1.2.

@@ -1,0 +1,6 @@
+type: custom:ourtime-card
+title: Zeit füreinander
+# entity: sensor.ourtime_board
+# person: profil_id
+# minutes: 15
+# read_only: true

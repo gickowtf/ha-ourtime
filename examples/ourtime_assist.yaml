@@ -1,0 +1,54 @@
+# Optionales Home-Assistant-Paket. Nur mit dem lokalen Assist-Agenten aktivieren.
+automation:
+  - id: ourtime_assist_de_v1
+    alias: "ourTime · Sprachbefehle"
+    mode: single
+    triggers:
+      - trigger: conversation
+        id: suggest
+        command:
+          - "Was kann ich mit {person} machen"
+          - "Was könnte ich mit {person} machen"
+          - "Familienzeit mit {person}"
+          - "Familienzeit Vorschlag"
+      - trigger: conversation
+        id: time
+        command: "Ich habe {minutes} Minuten Zeit"
+      - trigger: conversation
+        id: add
+        command:
+          - "Familienzeit merke {title} für {person}"
+          - "Merke dir für {person} die Idee {title}"
+      - trigger: conversation
+        id: log
+        command: "Familienzeit erlebt mit {person} für {minutes} Minuten {title}"
+    actions:
+      - variables:
+          who: "{{ trigger.slots.person | default('') }}"
+          raw: "{{ trigger.slots.minutes | default('') | lower }}"
+          duration: "{{ {'fünf':5,'zehn':10,'fünfzehn':15,'zwanzig':20,'dreißig':30,'sechzig':60}.get(raw, raw | int(0)) }}"
+      - choose:
+          - conditions: "{{ trigger.id in ['time','log'] and not (1 <= duration <= 1440) }}"
+            sequence:
+              - set_conversation_response: "Die Minuten habe ich nicht verstanden."
+          - conditions: "{{ trigger.id in ['time','suggest'] }}"
+            sequence:
+              - action: ourtime.suggest
+                data: "{{ {'minutes': duration} if trigger.id == 'time' else {'people': [who] if who else []} }}"
+                response_variable: idea
+              - set_conversation_response: "{{ idea.message }}"
+          - conditions: "{{ trigger.id == 'add' }}"
+            sequence:
+              - action: ourtime.add_idea
+                data:
+                  title: "{{ trigger.slots.title }}"
+                  people: "{{ [who] }}"
+              - set_conversation_response: "Idee für {{ who }} gespeichert."
+          - conditions: "{{ trigger.id == 'log' }}"
+            sequence:
+              - action: ourtime.log_moment
+                data:
+                  title: "{{ trigger.slots.title }}"
+                  people: "{{ [who] }}"
+                  minutes: "{{ duration }}"
+              - set_conversation_response: "Erlebnis mit {{ who }} gespeichert."
