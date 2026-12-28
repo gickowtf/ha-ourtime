@@ -1,0 +1,14 @@
+.venv/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+__pycache__/
+*.pyc
+board.json
+generated.json
+
+# Private Home Assistant configuration
+.storage/
+secrets.yaml
+configuration.yaml
+.env
