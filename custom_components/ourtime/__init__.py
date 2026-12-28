@@ -13,7 +13,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN, VERSION, vol
 from .coordinator import Coordinator
-from .model import Invalid
+from .model import PRIORITY, Invalid
 
 PLATFORMS = [Platform.SENSOR, Platform.TODO]
 URL = "/ourtime-static/ourtime-card.js"
@@ -27,9 +27,22 @@ ADD = {
     vol.Optional("category"): str,
 }
 SCHEMAS = {
-    "add_idea": {**ADD, vol.Optional("repeat"): bool},
+    "add_idea": {
+        **ADD,
+        vol.Optional("repeat"): bool,
+        vol.Optional("priority"): vol.In(list(PRIORITY)),
+        vol.Optional("wish"): str,
+    },
     "log_moment": ADD,
-    "complete": {**BASE, vol.Required("uid"): str, vol.Optional("keep"): bool},
+    "complete": {
+        **BASE,
+        vol.Required("uid"): str,
+        vol.Optional("keep"): bool,
+        vol.Optional("next_repeat"): vol.In(
+            ["none", "completion", "day", "week", "month"]
+        ),
+        vol.Optional("every"): vol.All(vol.Coerce(int), vol.Range(min=1, max=999)),
+    },
     "suggest": {**BASE, vol.Optional("skip"): str},
     "refresh": {},
 }

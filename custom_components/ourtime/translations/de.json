@@ -32,6 +32,8 @@
           "write": "Neue Markdown-Dateien schreiben",
           "owner": "Standardinitiator",
           "include": "Initiator standardmäßig hinzufügen",
+          "gap": "Zeit seit der letzten gemeinsamen Aktivität (×)",
+          "age": "Alter der Idee (×)",
           "interval": "Abrufintervall in Sekunden"
         }
       }

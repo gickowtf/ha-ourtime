@@ -1,17 +1,17 @@
-name: Publish ourTime for Home Assistant 0.1.0
+name: Publish ourTime for Home Assistant 0.1.1
 
 on:
   push:
     branches: [main]
     paths:
-      - .github/workflows/release-0.1.0.yml
+      - .github/workflows/release-0.1.1.yml
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-0.1.0
+  group: release-0.1.1
   cancel-in-progress: false
 
 jobs:
@@ -27,7 +27,7 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Check and package 0.1.0
+      - name: Check and package 0.1.1
         shell: bash
         run: |
           set -euo pipefail
@@ -37,14 +37,14 @@ jobs:
           import zipfile
 
           root = Path("custom_components/ourtime")
-          assert json.loads((root / "manifest.json").read_text())["version"] == "0.1.0"
+          assert json.loads((root / "manifest.json").read_text())["version"] == "0.1.1"
           assert json.loads((root / "manifest.json").read_text())["domain"] == "ourtime"
           for file in root.rglob("*.py"):
               compile(file.read_bytes(), str(file), "exec")
           for file in [*root.rglob("*.json"), Path("hacs.json")]:
               json.loads(file.read_text())
           Path("dist").mkdir(exist_ok=True)
-          with zipfile.ZipFile("dist/ourtime-ha-0.1.0.zip", "w", zipfile.ZIP_DEFLATED) as z:
+          with zipfile.ZipFile("dist/ourtime-ha-0.1.1.zip", "w", zipfile.ZIP_DEFLATED) as z:
               for file in sorted(root.rglob("*")):
                   if file.is_file() and "__pycache__" not in file.parts and file.suffix != ".pyc":
                       z.write(file)
@@ -54,32 +54,34 @@ jobs:
           PY
           node --check custom_components/ourtime/www/ourtime-card.js
           cd dist
-          unzip -tq ourtime-ha-0.1.0.zip
-          sha256sum ourtime-ha-0.1.0.zip > SHA256SUMS.txt
+          unzip -tq ourtime-ha-0.1.1.zip
+          sha256sum ourtime-ha-0.1.1.zip > SHA256SUMS.txt
       - name: Publish release and verify assets
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          if gh release view 0.1.0 >/dev/null 2>&1; then
-            echo "Release 0.1.0 already exists."
+          if gh release view 0.1.1 >/dev/null 2>&1; then
+            echo "Release 0.1.1 already exists."
             exit 0
           fi
           cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
-          Connect Home Assistant to the Markdown files of ourTime for Obsidian 0.1.2 through Nextcloud WebDAV.
+          Update Obsidian to ourTime 0.1.4 and the Home Assistant integration to 0.1.1 before changing schedules at completion. Existing notes and saved weights are preserved.
 
-          - Track open ideas in family and individual to-do lists.
-          - Record a shared activity once for all participants, including partial and repeating activities.
-          - Use the included dashboard card, visual editor and sensors. Optional examples cover German Assist commands, iPhone notifications, ESPHome and Pixoo.
+          - Set one of four priorities. Suggestions show how long the idea has been open, the last shared moment and the preferred date.
+          - Give more weight to time since you last did something together. Activities with other people no longer reset that gap.
+          - Choose the next date when you finish a round. Partial completions keep the current round open.
 
-          **Installation** — Add `https://github.com/gickowtf/ha-ourtime` to HACS as a custom integration repository. For manual installation, extract `ourtime-ha-0.1.0.zip` and copy `custom_components/ourtime` into your Home Assistant configuration directory.
+          The included card now supports priorities, preferred dates and repeat choices. Restart Home Assistant and reload the dashboard after updating. Native lists and notifications keep the current schedule.
+
+          **Installation** — Add `https://github.com/gickowtf/ha-ourtime` to HACS as a custom integration repository. For manual installation, extract `ourtime-ha-0.1.1.zip` and copy `custom_components/ourtime` into your Home Assistant configuration directory.
 
           Restart Home Assistant and add ourTime under Devices & services. Connect to your ourTime folder over HTTPS. The integration starts in read-only mode. This release targets Home Assistant 2026.12.
 
-          [English guide](https://github.com/gickowtf/ha-ourtime/blob/0.1.0/README.md) · [Deutsche Anleitung](https://github.com/gickowtf/ha-ourtime/blob/0.1.0/README.de.md)
+          [English guide](https://github.com/gickowtf/ha-ourtime/blob/0.1.1/README.md) · [Deutsche Anleitung](https://github.com/gickowtf/ha-ourtime/blob/0.1.1/README.de.md)
           NOTES
-          gh release create 0.1.0 --target "$GITHUB_SHA" --title "ourTime for Home Assistant 0.1.0" --notes-file "$RUNNER_TEMP/notes.md" dist/ourtime-ha-0.1.0.zip dist/SHA256SUMS.txt
-          gh release download 0.1.0 --dir "$RUNNER_TEMP/release"
+          gh release create 0.1.1 --target "$GITHUB_SHA" --title "ourTime for Home Assistant 0.1.1" --notes-file "$RUNNER_TEMP/notes.md" dist/ourtime-ha-0.1.1.zip dist/SHA256SUMS.txt
+          gh release download 0.1.1 --dir "$RUNNER_TEMP/release"
           cd "$RUNNER_TEMP/release"
           sha256sum --check SHA256SUMS.txt

@@ -90,6 +90,17 @@ class Options(config_entries.OptionsFlowWithReload):
                         default=cfg["owner"] if cfg["owner"] in choices else "-",
                     ): vol.In(choices),
                     vol.Required("include", default=cfg["include"]): bool,
+                    **{
+                        vol.Optional(key, default=cfg[key]): selector.NumberSelector(
+                            selector.NumberSelectorConfig(
+                                min=0,
+                                max=5,
+                                step=1,
+                                mode=selector.NumberSelectorMode.SLIDER,
+                            )
+                        )
+                        for key in ("gap", "age")
+                    },
                     vol.Required(
                         "interval", default=cfg["interval"]
                     ): selector.NumberSelector(

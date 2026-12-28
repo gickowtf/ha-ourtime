@@ -378,6 +378,24 @@ async def run():
                 await push("OURTIME_DONE_")
                 assert len(files) == n + 1
                 print("PASS push alternatives, dismiss, complete via mock companion")
+                await call(
+                    "ourtime.add_idea",
+                    title="Karten",
+                    people=["Sky"],
+                    priority="heart",
+                    wish="2025-01-02",
+                )
+                pick = await call("ourtime.suggest", people=["Sky"])
+                assert pick["title"] == "Karten"
+                await call(
+                    "ourtime.complete", uid=pick["uid"], next_repeat="week", every=2
+                )
+                assert not (await call("ourtime.suggest", people=["Sky"]))["found"]
+                print("PASS priority, wish and custom repeat via services")
+                if len(sys.argv) > 1:
+                    Path(sys.argv[1]).write_text(
+                        json.dumps({k: v.decode() for k, v in files.items()})
+                    )
                 assert await hass.config_entries.async_unload(entry.entry_id)
                 print("PASS unload")
         finally:

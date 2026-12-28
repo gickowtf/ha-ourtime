@@ -1,12 +1,12 @@
-# Testbericht · ourTime für Home Assistant 0.1.0
+# Testbericht · ourTime für Home Assistant 0.1.1
 
 ## Geprüft
 
-- Neun bestandene Python-Tests zu Kalenderterminen, Teilnahmelisten, Gruppen, Archivierung, Zeitbudget, Rücknahme, Markdown, WebDAV und fehlerhaften Eingaben.
+- Zwölf bestandene Python-Tests zu Kalenderterminen, Teilnahmelisten, Gruppen, Archivierung, Zeitbudget, Rücknahme, Markdown, WebDAV und fehlerhaften Eingaben. Neue Fälle prüfen die gemeinsame Zeit, Prioritäten, Wunschtermin, Intervallauswahl und Serienende.
 - Home Assistant Core 2026.12.3 unter Python 3.14 mit isolierter Konfiguration und einem temporären HTTPS-WebDAV-Server. Verbindung, fehlerhaftes Passwort, Schreibschutz, Benutzerberechtigungen, ETag-Wiederverwendung, neue Profile, gemeinsame Abschlüsse, Folgezyklen, veraltete UIDs, spontane Erlebnisse, Auswertungen und Entladen liefen erfolgreich. Die JS-Ressource wurde im Frontend registriert und per HTTP abgerufen.
 - Der deutsche Assist-Agent verarbeitete vier Texteingaben. Das optionale Push-Skript wurde mit einem simulierten Benachrichtigungsdienst und drei verschiedenen Rückmeldungen getestet. Auch das Paket für die Samstagsidee wurde im Test geladen.
 - Chromium mit Playwright und den echten Board-Attributen aus dem Core-Test. Bei 320, 390 und 900 CSS-Pixeln wurden Navigation, Auswahl, Formulare und Aktionsdaten geprüft. Auch der visuelle Editor und die schreibgeschützte Anzeige bestanden die Tests. Die HA-Kartenelemente, Icons und Serviceaufrufe waren im Browser simuliert.
-- Der Originalcode des Obsidian-Plugins 0.1.2 las 13 Testdateien mit fünf Erlebnissen und drei noch offenen Ideen. Die nächste Schachrunde war offen. In Gegenrichtung las die HA-Integration sechs vom Plugin erzeugte Markdown-Dateien. Die Obsidian-YAML-Funktionen stammten dabei aus dem Testadapter des Plugins.
+- Der Originalcode des Obsidian-Plugins 0.1.4 las 16 Testdateien mit sieben Erlebnissen einschließlich einer Idee mit Priorität und zweiwöchigem Folgeintervall. In Gegenrichtung las die HA-Integration 17 vom Plugin erzeugte Markdown-Datensätze einschließlich eines Serienendes. Die Obsidian-YAML-Funktionen stammten dabei aus dem Testadapter des Plugins.
 - Ruff und die JavaScript-Syntaxprüfung liefen ohne Fehler. Die Testumgebung meldete die üblichen Hinweise zu benutzerdefinierten Integrationen, Netzwerkadapter-Simulation, optionaler Kompression und veralteten Funktionen in Testabhängigkeiten.
 
 ## Grenzen
@@ -30,4 +30,4 @@ ruff check custom_components tools tests
 node --check custom_components/ourtime/www/ourtime-card.js
 ```
 
-Die beiden JSON-Dateien enthalten synthetische Testdaten. Mit der Umgebungsvariable CHROMIUM kann ein vorhandenes Chromium gewählt werden. Der zusätzliche Vergleich mit dem originalen Obsidian-Code erfordert separat den Quellcode von ourTime 0.1.2.
+Die beiden JSON-Dateien enthalten synthetische Testdaten. Mit der Umgebungsvariable CHROMIUM kann ein vorhandenes Chromium gewählt werden. Der zusätzliche Vergleich mit dem originalen Obsidian-Code erfordert separat den Quellcode von ourTime 0.1.4.

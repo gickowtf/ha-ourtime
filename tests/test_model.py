@@ -112,3 +112,69 @@ def test_dav():
     ]:
         with pytest.raises(Invalid):
             base_url(url)
+
+
+def test_joint_gap_and_priority():
+    other = {**q, "id": "c", "title": "Kim"}
+    plan = board().make(
+        "add_idea",
+        {"title": "Steine", "people": ["b"], "priority": "heart", "wish": "2026-12-26"},
+    )
+    plan["created"] = "2026-12-10T12:00:00Z"
+    shared = new_row("event", "Buch", now.replace(day=22), ["a", "b"])
+    unrelated = new_row("event", "Spiel", now, ["c", "b"])
+    recent = new_row("event", "Kino", now, ["a", "c"])
+    group = {**plan, "explicit": ["b", "c"]}
+    b = board(other, group, shared, unrelated, recent)
+    item = b.ideas[0]
+    assert (item["gap_person"], item["gap"], item["age"], item["due_days"]) == (
+        "b",
+        6,
+        18,
+        2,
+    )
+    assert b.score(item) == 6 * 4 + 18 + 15 + 32
+    assert b.score({**item, "priority": "promised"}) > b.score(item)
+    assert board(plan, other, unrelated).ideas[0]["gap"] is None
+    assert board(plan, {**shared, "voided": True}).ideas[0]["gap"] is None
+    assert decode(encode(plan), "plan")["priority"] == "heart"
+
+
+def test_choose_interval_and_end():
+    plan = new_row("plan", "Lesen", now, ["a", "b"])
+    b = board(plan)
+    e = b.make(
+        "complete", {"uid": b.ideas[0]["uid"], "next_repeat": "week", "every": 2}
+    )
+    assert decode(encode(e), "event")["nextRepeat"] == {"unit": "week", "every": 2}
+    assert not board(plan, e).ideas
+    e["at"] = "2026-12-14T09:00"
+    b = board(plan, e)
+    item = b.ideas[0]
+    assert item["age"] == 14 and item["due_days"] == 0
+    assert b.make("complete", {"uid": item["uid"]})["nextRepeat"] == e["nextRepeat"]
+    end = b.make("complete", {"uid": item["uid"], "next_repeat": "none"})
+    assert not board(plan, e, end).ideas
+    assert board(plan, e, {**end, "voided": True}).ideas[0]["repeat"] == e["nextRepeat"]
+    edit = {**plan, "repeatFromCycle": 1, "repeat": {"unit": "completion"}}
+    assert board(edit, e).ideas[0]["due"] == ""
+
+
+def test_partial_defers_repeat():
+    plan = new_row("plan", "Malen", now, ["a", "b"], repeat={"unit": "completion"})
+    b = board(plan)
+    e = b.make(
+        "complete",
+        {
+            "uid": b.ideas[0]["uid"],
+            "next_repeat": "none",
+            "keep": True,
+            "people": ["b"],
+        },
+    )
+    assert "nextRepeat" not in e
+    assert board(plan, e).ideas[0]["people"] == ["a"]
+    with pytest.raises(Invalid):
+        encode({**e, "nextRepeat": {"unit": "day", "every": 0}})
+    with pytest.raises(Invalid):
+        encode({**plan, "priority": "urgent"})

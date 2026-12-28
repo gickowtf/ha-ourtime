@@ -82,6 +82,7 @@ try {
     await click("Verlauf");
     await widthOk();
     await click("Ideen");
+    assert.match(await page.locator(".why").innerText(), /Seit heute offen/);
     await click("Andere Idee");
     assert.equal(
       await page.locator(".hero h3").innerText(),
@@ -89,8 +90,10 @@ try {
     );
     await click("Erledigt");
     await widthOk();
+    assert.ok(await page.getByLabel("Ja, direkt wieder vormerken").isChecked());
     await click("Alex");
     await page.getByRole("checkbox").check();
+    assert.equal(await page.getByRole("radio").count(), 0);
     await page.getByRole("spinbutton").fill("15");
     await click("Abschließen");
     assert.deepEqual(await page.evaluate(() => window.calls.at(-1)), [
@@ -98,8 +101,19 @@ try {
       "complete",
       { uid: board.ideas[1].uid, people: ["c"], keep: true, minutes: 15 },
     ]);
+    await click("Erledigt");
+    await page.getByLabel("Individuell …").check();
+    await page.getByLabel("Intervall").fill("3");
+    await page.getByLabel("Einheit").selectOption("week");
+    await widthOk();
+    await click("Abschließen");
+    const payload = await page.evaluate(() => window.calls.at(-1)[2]);
+    assert.equal(payload.next_repeat, "week");
+    assert.equal(payload.every, 3);
     await click("Neue Idee");
-    await page.getByRole("textbox").fill("Schach & Spaß");
+    await page.getByLabel("Titel", { exact: true }).fill("Schach & Spaß");
+    await page.getByLabel("Priorität").selectOption("heart");
+    await page.getByLabel("Wunschtermin").fill("2028-01-31");
     await click("Sam");
     await page.getByRole("checkbox").check();
     await widthOk();
@@ -113,11 +127,13 @@ try {
         category: "",
         include: true,
         repeat: true,
+        priority: "heart",
+        wish: "2028-01-31",
       },
     ]);
     await click("Erlebnis");
     await click("Noa");
-    await page.getByRole("textbox").fill("Buch");
+    await page.getByLabel("Titel", { exact: true }).fill("Buch");
     await click("Speichern");
     assert.equal(
       await page.evaluate(() => window.calls.at(-1)[1]),

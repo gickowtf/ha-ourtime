@@ -5,5 +5,12 @@ except ImportError:
 
 __all__ = ["DEFAULTS", "DOMAIN", "VERSION", "vol"]
 DOMAIN = "ourtime"
-VERSION = "0.1.0"
-DEFAULTS = {"write": False, "owner": "", "include": True, "interval": 60}
+VERSION = "0.1.1"
+DEFAULTS = {
+    "write": False,
+    "owner": "",
+    "include": True,
+    "interval": 60,
+    "gap": 4,
+    "age": 1,
+}

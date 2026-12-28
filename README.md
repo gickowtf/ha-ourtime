@@ -6,9 +6,19 @@ Bring your ourTime ideas into Home Assistant. Filter the dashboard by person, gr
 
 The integration connects directly to an ourTime folder on Nextcloud over HTTPS WebDAV. It works while Obsidian is closed. No extra server or AI service is needed. The dashboard card is included and its controls are currently in German.
 
+## Why this idea comes up today
+
+Set a priority when adding an idea. Choose Someday, Would be nice, Close to my heart or Promised. Existing ideas default to Would be nice. Suggestions show the age of this round, the last shared activity and the preferred date, if set.
+
+If you take part, only moments with both you and the other participant count toward your shared history. For groups, the longest gap matters. Solo plans use solo moments. Each day apart has a default weight of 4 and each day since creation or the last completed round has a weight of 1. Saved settings take precedence. Configure weights separately in Obsidian and Home Assistant. A preferred date adds a bonus from that day onward.
+
+On completion, keep the current schedule or choose once, immediately, in one week, in one month or a custom interval. The question appears when the last part of a shared round is completed.
+
+Update all Obsidian devices to 0.1.4 and the integration to 0.1.1, restart Home Assistant and reload the dashboard. Native to-do lists and push actions keep the existing schedule.
+
 ## Installation
 
-This version targets Home Assistant 2026.12 and the schema used by ourTime for Obsidian 0.1.2. Create at least one profile in Obsidian and let Nextcloud sync the folder first.
+This version targets Home Assistant 2026.12 and the schema used by ourTime for Obsidian 0.1.4. Create at least one profile in Obsidian and let Nextcloud sync the folder first.
 
 - **HACS custom repository** — Open **HACS → ⋮ → Custom repositories**. Add `https://github.com/gickowtf/ha-ourtime` as an **Integration**. Find ourTime in HACS, download it and restart Home Assistant.
 - **Manual installation** — Download the repository ZIP and extract it. Copy `custom_components/ourtime` to `/config/custom_components/ourtime` and restart Home Assistant.
@@ -23,7 +33,7 @@ This version targets Home Assistant 2026.12 and the schema used by ourTime for O
 type: custom:ourtime-card
 ```
 
-If the card is missing, check that `/ourtime-static/ourtime-card.js` serves JavaScript. If it does, register `/ourtime-static/ourtime-card.js?v=0.1.0` once as a JavaScript module under **Settings → Dashboards → ⋮ → Resources** and reload the page.
+If the card is missing, check that `/ourtime-static/ourtime-card.js` serves JavaScript. If it does, register `/ourtime-static/ourtime-card.js?v=0.1.1` once as a JavaScript module under **Settings → Dashboards → ⋮ → Resources** and reload the page.
 
 ## Recording shared activities
 

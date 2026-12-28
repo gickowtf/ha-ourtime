@@ -1,4 +1,20 @@
 /* ourTime · no external scripts, fonts or images */
+const priorities = {
+  someday: "💭 Irgendwann",
+  nice: "🙂 Wäre schön",
+  heart: "❤️ Liegt mir am Herzen",
+  promised: "⭐ Versprochen",
+};
+const relative = (n) =>
+  n === 0
+    ? "heute"
+    : n === 1
+      ? "gestern"
+      : n === -1
+        ? "morgen"
+        : n > 0
+          ? "vor " + n + " Tagen"
+          : "in " + -n + " Tagen";
 const sheet = `
 :host{display:block;color:var(--primary-text-color,#202e30);--muted:var(--secondary-text-color,#526967);--line:var(--divider-color,#dce5e3);--paper:var(--ha-card-background,var(--card-background-color,#fff));--ink:var(--primary-text-color,#202e30);--mint:#206354;--tint:color-mix(in srgb,#76b79c 14%,var(--paper));font:14px/1.45 var(--primary-font-family,system-ui)}
 *{box-sizing:border-box;min-width:0}
@@ -26,10 +42,13 @@ ha-icon{--mdc-icon-size:19px;flex:none}
 .filters select{flex:1;max-width:100%}
 .filters select:last-child{max-width:38%}
 .filters select:only-child{max-width:100%}
-input:not([type=checkbox]),select{display:block;width:100%;border-radius:10px;border:1px solid var(--line);background:var(--paper);padding:10px 9px;min-height:41px}
+input:not([type=checkbox]):not([type=radio]),select{display:block;width:100%;border-radius:10px;border:1px solid var(--line);background:var(--paper);padding:10px 9px;min-height:41px}
 label{display:block;margin:12px 0 6px;font-size:13px;font-weight:550}
 label input,label select{margin-top:5px;font-weight:400;font-size:16px}
-input[type=checkbox]{width:19px;height:19px;accent-color:var(--mint);margin:0}
+fieldset{margin:14px 0;padding:8px 12px;border-radius:12px;border:1px solid var(--line)}
+legend{font-weight:600}
+.why{display:grid;gap:4px;margin-top:12px}
+input[type=radio],input[type=checkbox]{width:19px;height:19px;accent-color:var(--mint);margin:0}
 .primary,.hero{background:var(--mint);color:white}
 .primary:hover{background:#154c40}
 .hero{border-radius:17px;padding:18px;margin:13px 0 12px;background:linear-gradient(112deg,#164d45,#286d57);position:relative;overflow:hidden}
@@ -274,7 +293,19 @@ class OurTimeCard extends HTMLElement {
     const open = (action, item) => {
       this.error = "";
       this.notice = "";
+      const r = item?.repeat;
       this.draft = {
+        priority: "nice",
+        wish: "",
+        again: !r
+          ? "none"
+          : r.unit === "completion"
+            ? "completion"
+            : r.every === 1 && r.unit !== "day"
+              ? r.unit
+              : "custom",
+        unit: r && r.unit !== "completion" ? r.unit : "day",
+        every: String(r?.every ?? 1),
         action,
         item,
         title: item?.title || "",
@@ -360,12 +391,66 @@ class OurTimeCard extends HTMLElement {
           c = node(l, "input");
         c.type = "checkbox";
         c.checked = d[key];
-        c.onchange = () => (d[key] = c.checked);
+        c.onchange = () => {
+          d[key] = c.checked;
+          if (key === "keep") this.draw();
+        };
         node(l, "span", "", title);
       };
-      if (idea) check("Nach Abschluss wieder anbieten", "repeat");
+      if (idea) {
+        pick(
+          node(form, "label", "", "Priorität"),
+          "Priorität",
+          Object.entries(priorities),
+          d.priority,
+          (v) => (d.priority = v),
+        );
+        field("Wunschtermin", "wish", "date");
+        check("Nach Abschluss wieder anbieten", "repeat");
+      }
       const missing = finish && d.item.people.some((i) => !d.people.has(i));
       if (missing) check("Für fehlende Personen offen lassen", "keep");
+      let interval;
+      if (finish && !(missing && d.keep)) {
+        const panel = node(form, "fieldset");
+        node(panel, "legend", "", "Möchtet ihr das wiederholen?");
+        for (const [key, label] of [
+          ["none", "Nein, einmaliges Erlebnis"],
+          ["completion", "Ja, direkt wieder vormerken"],
+          ["week", "Ja, in einer Woche"],
+          ["month", "Ja, in einem Monat"],
+          ["custom", "Individuell …"],
+        ]) {
+          const row = node(panel, "label", "row");
+          const radio = node(row, "input");
+          radio.type = "radio";
+          radio.name = "again";
+          radio.value = key;
+          radio.checked = d.again === key;
+          node(row, "span", "", label);
+          radio.onchange = () => {
+            d.again = key;
+            this.draw();
+            this.shadowRoot.querySelector("input[type=radio]:checked")?.focus();
+          };
+        }
+        if (d.again === "custom") {
+          interval = field("Intervall", "every", "number");
+          interval.max = 999;
+          interval.required = true;
+          pick(
+            form,
+            "Einheit",
+            [
+              ["day", "Tage"],
+              ["week", "Wochen"],
+              ["month", "Monate"],
+            ],
+            d.unit,
+            (v) => (d.unit = v),
+          );
+        }
+      }
       if (!finish && Object.keys(a.categories).length)
         pick(
           form,
@@ -390,6 +475,7 @@ class OurTimeCard extends HTMLElement {
         tools,
         finish ? "Abschließen" : "Speichern",
         () => {
+          if (interval && !interval.reportValidity()) return;
           if (
             (!finish && !d.title.trim()) ||
             (!idea && !d.people.size) ||
@@ -404,13 +490,21 @@ class OurTimeCard extends HTMLElement {
           if (finish) {
             data.uid = d.item.uid;
             data.keep = missing && d.keep;
+            if (!data.keep) {
+              data.next_repeat = d.again === "custom" ? d.unit : d.again;
+              if (d.again === "custom") data.every = Number(d.every);
+            }
           } else {
             data.title = d.title.trim();
             data.category = d.category;
             data.include = !!(a.owner && d.people.has(a.owner));
             if (data.include && !focus.includes(a.owner))
               data.people = data.people.filter((id) => id !== a.owner);
-            if (idea) data.repeat = d.repeat;
+            if (idea) {
+              data.repeat = d.repeat;
+              data.priority = d.priority;
+              if (d.wish) data.wish = d.wish;
+            }
           }
           this.send(d.action, data);
         },
@@ -518,6 +612,45 @@ class OurTimeCard extends HTMLElement {
       node(top, "span", "", "Für heute");
       node(hero, "h3", "", candidate.title);
       node(hero, "p", "", meta(candidate));
+      if (candidate.priority) {
+        const why = div(hero, "why"),
+          { age, gap, gap_person, solo, due_days } = candidate;
+        node(why, "strong", "", priorities[candidate.priority]);
+        node(
+          why,
+          "p",
+          "",
+          "📅 Seit " +
+            (age === 0 ? "heute" : age === 1 ? "einem Tag" : age + " Tagen") +
+            " offen",
+        );
+        if (gap_person) {
+          const who = names([gap_person]);
+          const last =
+            gap === null
+              ? (solo
+                  ? "Noch keine Auszeit für "
+                  : "Noch kein gemeinsames Erlebnis mit ") +
+                who +
+                " erfasst"
+              : (solo
+                  ? "Letzte Auszeit für "
+                  : "Letzte gemeinsame Aktivität mit ") +
+                who +
+                " " +
+                relative(gap);
+          node(why, "p", "", "🕒 " + last);
+        }
+        if (due_days != null)
+          node(
+            why,
+            "p",
+            "",
+            "📍 " +
+              (candidate.cycle ? "Nächster Termin " : "Wunschtermin ") +
+              relative(due_days),
+          );
+      }
       const row = div(hero, "row");
       if (writable)
         btn(row, "Erledigt", () => open("complete", candidate), "yes", "check");

@@ -26,6 +26,19 @@ add_idea:
           min: 1
           max: 1440
           mode: box
+    priority:
+      name: Priorität
+      selector:
+        select:
+          options:
+            - {value: someday, label: Irgendwann}
+            - {value: nice, label: Wäre schön}
+            - {value: heart, label: Liegt mir am Herzen}
+            - {value: promised, label: Versprochen}
+    wish:
+      name: Wunschtermin
+      selector:
+        date: {}
     repeat:
       name: Nach Abschluss wieder anbieten
       required: false
@@ -91,6 +104,23 @@ complete:
         number:
           min: 1
           max: 1440
+          mode: box
+    next_repeat:
+      name: Wiederholung nach Abschluss
+      selector:
+        select:
+          options:
+            - {value: none, label: Einmalig}
+            - {value: completion, label: Direkt wieder vormerken}
+            - {value: day, label: Tage}
+            - {value: week, label: Wochen}
+            - {value: month, label: Monate}
+    every:
+      name: Anzahl der Tage, Wochen oder Monate
+      selector:
+        number:
+          min: 1
+          max: 999
           mode: box
     keep:
       name: Für fehlende Personen offen lassen

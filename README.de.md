@@ -4,7 +4,19 @@
 
 Eine gemeinsame Idee für mehrere Menschen erscheint in jeder passenden To-do-Liste. Wenn alle zusammen Fahrrad gefahren sind, reicht ein Abschluss. Die Familienstatistik zählt das Erlebnis einmal, jedes beteiligte Profil bekommt seinen eigenen Eintrag in der Auswertung. Obsidian bleibt der Ort für eure Notizen und das Fotoalbum.
 
-Diese Version unterstützt einen ourTime-Ordner mit Schema 1 aus dem Obsidian-Plugin 0.1.2. Getestet mit Home Assistant Core 2026.12.3. Die Karte ist in der Integration enthalten. Du brauchst weder einen separaten Dienst noch KI, MQTT oder eine laufende Obsidian-App. Home Assistant muss deine Nextcloud über HTTPS erreichen können. Bei einer lokal erreichbaren Nextcloud funktioniert der Kern der Integration auch ohne Internet. Obsidian bleibt wie bisher offline nutzbar.
+Diese Version unterstützt einen ourTime-Ordner mit Schema 1 aus dem Obsidian-Plugin 0.1.4. Getestet mit Home Assistant Core 2026.12.3. Die Karte ist in der Integration enthalten. Du brauchst weder einen separaten Dienst noch KI, MQTT oder eine laufende Obsidian-App. Home Assistant muss deine Nextcloud über HTTPS erreichen können. Bei einer lokal erreichbaren Nextcloud funktioniert der Kern der Integration auch ohne Internet. Obsidian bleibt wie bisher offline nutzbar.
+
+## Warum diese Idee heute passt
+
+Wähle die Priorität unter **Neue Idee** in der Karte. Zur Wahl stehen 💭 Irgendwann, 🙂 Wäre schön, ❤️ Liegt mir am Herzen und ⭐ Versprochen. Bisherige Ideen starten mit „Wäre schön“. Die Vorschläge zeigen die Priorität, die Wartezeit, das letzte gemeinsame Erlebnis und einen vorhandenen Wunschtermin.
+
+Wähle in den Einstellungen den **Standardinitiator**. Wenn du selbst mitmachst, zählen für deine Zeit mit einem Kind nur Erlebnisse, bei denen ihr beide dabei wart. Bei mehreren Personen gibt die längste Pause den Ausschlag. Ohne gemeinsame Einträge zeigt die App das ausdrücklich an. Bei Einzelaktivitäten zählen nur allein verbrachte Momente.
+
+Jeder Tag seit dem letzten gemeinsamen Erlebnis zählt standardmäßig vier Punkte. Für jeden Tag seit dem Anlegen oder dem letzten Abschluss der Idee kommt ein Punkt dazu. Beide Gewichte lassen sich von 0 bis 5 einstellen. Obsidian und Home Assistant speichern diese Werte getrennt. Bestehende Einstellungen bleiben erhalten. Ab dem Wunschtermin steigt die Priorität automatisch.
+
+Beim Abschließen einer Idee kannst du einmalig, sofort wieder, in einer Woche, in einem Monat oder ein eigenes Intervall wählen. Bereits gespeicherte Intervalle sind vorausgewählt. Bei Teilabschlüssen entscheidest du erst, wenn die Runde für alle beendet ist.
+
+Aktualisiere alle Obsidian-Geräte auf 0.1.4 und die Integration auf 0.1.1. Starte Home Assistant neu und lade das Dashboard neu. Native To-do-Listen und Push-Aktionen führen die bestehende Wiederholung ohne Rückfrage fort.
 
 ## Mit HACS installieren
 
@@ -64,11 +76,13 @@ Beim Abhaken über die native Liste werden alle noch vorgesehenen Personen einge
 
 | Aktion | Eingaben |
 | --- | --- |
-| `ourtime.add_idea` | `title`, optional `people`, `include`, `minutes`, `category`, `repeat` |
-| `ourtime.log_moment` | Wie oben ohne `repeat`, mindestens eine teilnehmende Person |
+| `ourtime.add_idea` | `title`, optional `people`, `include`, `minutes`, `category`, `repeat`, `priority` und `wish` (JJJJ-MM-TT) |
+| `ourtime.log_moment` | Wie oben ohne `repeat`, `priority` und `wish`, mindestens eine teilnehmende Person |
 | `ourtime.suggest` | Optional `people`, `minutes`, `skip` mit voriger UID. Gibt `found`, `message` und bei Erfolg u. a. `uid`, `title`, `names`, `people` zurück |
-| `ourtime.complete` | Aktuelle `uid`, optional tatsächliche `people`, `minutes`, `keep` für übrige Personen |
+| `ourtime.complete` | Aktuelle `uid`, optional tatsächliche `people`, `minutes`, `keep` für übrige Personen, `next_repeat` und `every` |
 | `ourtime.refresh` | Daten sofort abrufen |
+
+Für `priority` gibt es `someday`, `nice`, `heart` und `promised`. Mit `next_repeat` wählst du `none`, `completion`, `day`, `week` oder `month`. Für Kalenderintervalle ist `every` eine ganze Zahl von 1 bis 999. Ohne `next_repeat` bleibt der Rhythmus erhalten.
 
 Verwende eindeutige Namen oder IDs für Personen und Gruppen. `category` ist eine Kategorie-ID. `include` fügt den Standardinitiator zur expliziten Auswahl hinzu. Die UID gilt nur für den aktuellen Stand. Bei einer alten UID bitte den Stand neu einlesen.
 
@@ -112,7 +126,7 @@ homeassistant:
 - Schreibaktionen lesen zuerst erneut ein und erzeugen ausschließlich neue Dateien in `Activities` oder `Journal` mit `If-None-Match: *`. Bei Bedarf werden diese beiden Unterordner angelegt. Bestehende Dateien werden weder bearbeitet noch gelöscht. Halte die Nextcloud-Synchronisation aktuell. Gleichzeitige, noch nicht synchronisierte Abschlüsse in Obsidian und HA können doppelte Erlebnisse verursachen.
 - Bei Ausfall der Nextcloud wartet HA auf die nächste erfolgreiche Abfrage. Es gibt keine Offline-Schreibwarteschlange. Prüfe nach einem Timeout vor einem erneuten Versuch den Verlauf in HA und Nextcloud.
 - Bei Verbindungsfehlern prüfe WebDAV-Pfad, Zertifikat, App-Passwort und Ordnerfreigabe. Bei Formatfehlern prüfe auf fremde Markdown-Dateien, doppelte IDs oder Konfliktkopien in den fünf Ordnern. Pro Markdown-Datei gelten 2 MiB und 128 KiB für den YAML-Kopf.
-- Bei fehlender Karte prüfe die Integration, lade das Frontend vollständig neu und kontrolliere, ob `/ourtime-static/ourtime-card.js` erreichbar ist. Die Integration registriert das Modul selbst. Fehlt es weiterhin, füge unter *Einstellungen → Dashboards → ⋮ → Ressourcen* einmalig `/ourtime-static/ourtime-card.js?v=0.1.0` als JavaScript-Modul hinzu und lade die Seite neu.
+- Bei fehlender Karte prüfe die Integration, lade das Frontend vollständig neu und kontrolliere, ob `/ourtime-static/ourtime-card.js` erreichbar ist. Die Integration registriert das Modul selbst. Fehlt es weiterhin, füge unter *Einstellungen → Dashboards → ⋮ → Ressourcen* einmalig `/ourtime-static/ourtime-card.js?v=0.1.1` als JavaScript-Modul hinzu und lade die Seite neu.
 - Bei der Deinstallation zuerst optionale Pakete und Karten entfernen, die Integration löschen, dann den Komponentenordner entfernen und neu starten. Die erzeugten Markdown-Dateien bleiben erhalten.
 
 ## Weitere Informationen

@@ -47,6 +47,22 @@ FrontmatterLoader.add_implicit_resolver(
 )
 
 
+PRIORITY = {"someday": 0, "nice": 5, "heart": 15, "promised": 30}
+
+
+def checked_repeat(r):
+    if r is None or r == {"unit": "completion"}:
+        return r
+    if (
+        not isinstance(r, dict)
+        or r["unit"] not in ("day", "week", "month")
+        or type(r["every"]) != int
+        or not 1 <= r["every"] <= 999
+    ):
+        raise Invalid("Ungültiges Wiederholungsintervall.")
+    return {"unit": r["unit"], "every": r["every"]}
+
+
 def decode(raw, kind):
     match = re.match(rb"^---\r?\n(.*?)\r?\n---(?:\r?\n|$)", raw, re.DOTALL)
     if not match or len(match[1]) > 131072:
@@ -102,31 +118,24 @@ def decode(raw, kind):
             if not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d", data["at"]):
                 raise ValueError()
             datetime.fromisoformat(data["at"])
+            if "nextRepeat" in data:
+                data["nextRepeat"] = checked_repeat(data["nextRepeat"])
         if kind == "plan":
             if not all(isinstance(data[k], str) for k in ("place", "time", "wish")):
                 raise ValueError()
-            r = data["repeat"]
             if (
-                r is not None
-                and r != {"unit": "completion"}
-                and (
-                    r["unit"] not in ("day", "week", "month")
-                    or type(r["every"]) != int
-                    or not 1 <= r["every"] <= 999
-                )
+                data.get("priority", "nice") not in PRIORITY
+                or type(data.get("repeatFromCycle", 0)) != int
+                or data.get("repeatFromCycle", 0) < 0
             ):
                 raise ValueError()
+            data["repeat"] = checked_repeat(data["repeat"])
             if type(data["self"]) != bool or data["state"] not in (
                 "open",
                 "paused",
                 "ended",
             ):
                 raise ValueError()
-            if r is not None:
-                data["repeat"] = {
-                    "unit": r["unit"],
-                    **({"every": r["every"]} if "every" in r else {}),
-                }
             if data["wish"]:
                 date.fromisoformat(data["wish"])
         # Limit the in-memory data to fields used by the projection.
@@ -159,6 +168,9 @@ def decode(raw, kind):
                 "state",
                 "wish",
                 "repeat",
+                "nextRepeat",
+                "priority",
+                "repeatFromCycle",
             )
         }
     except (
@@ -271,6 +283,8 @@ class Board:
             for k, r in rows.items()
             if r["kind"] == "category" and not r["archived"]
         }
+        self.age_weight = int(options.get("age", 1))
+        self.gap_weight = int(options.get("gap", 4))
         self.owner = options.get("owner", "")
         self.include = bool(options.get("include", True) and self.owner in self.people)
         self.writable = bool(options.get("write", False))
@@ -294,13 +308,18 @@ class Board:
                 key=lambda e: e["cycle"],
                 default=None,
             )
-            repeat = plan["repeat"]
-            if done and not repeat:
-                continue
             cycle = done["cycle"] + 1 if done else 0
+            edited = done and plan.get("repeatFromCycle") == cycle
+            repeat = (
+                done.get("nextRepeat", plan["repeat"])
+                if done and not edited
+                else plan["repeat"]
+            )
+            if done and not edited and not repeat:
+                continue
             due = (
                 next_day(date.fromisoformat(done["at"][:10]), repeat)
-                if done
+                if done and not edited
                 else plan["wish"]
             )
             if repeat and due and due > self.today.isoformat():
@@ -321,7 +340,16 @@ class Board:
                 [
                     plan,
                     sorted(
-                        (e["id"], e["cycle"], e["voided"], e["keep"], e["people"])
+                        (
+                            e["id"],
+                            e["cycle"],
+                            e["voided"],
+                            e["keep"],
+                            e["people"],
+                            e["at"],
+                            "nextRepeat" in e,
+                            e.get("nextRepeat"),
+                        )
                         for e in logs
                     ),
                 ]
@@ -337,6 +365,19 @@ class Board:
                 "due": due,
                 "category": plan["category"],
             }
+            opened = (
+                date.fromisoformat(done["at"][:10])
+                if done
+                else datetime.fromisoformat(plan["created"])
+                .astimezone(now.tzinfo)
+                .date()
+            )
+            item.update(
+                priority=plan.get("priority", "nice"),
+                age=max(0, (self.today - opened).days),
+                due_days=(self.today - date.fromisoformat(due)).days if due else None,
+                **self.last_together(plan, planned, pending),
+            )
             self.ideas.append(item)
         self.ideas.sort(key=lambda i: (-self.score(i), i["title"].casefold(), i["id"]))
         for key, stats in self.stats.items():
@@ -391,16 +432,47 @@ class Board:
                 found.extend(ids)
         return unique(found)
 
+    def last_together(self, plan, planned, pending):
+        anchor = next(
+            (x for x in (self.owner, plan["initiator"]) if x and x in planned), ""
+        )
+        solo = len(planned) == 1
+        targets = [x for x in pending if x != anchor] or [
+            x for x in planned if x != anchor or solo
+        ]
+        person = ""
+        gap = None
+        for pid in targets:
+            elapsed = None
+            for event in self.events:
+                ids = event["people"]
+                if pid not in ids or event["at"][:10] > self.today.isoformat():
+                    continue
+                if solo:
+                    if len(ids) != 1:
+                        continue
+                elif anchor:
+                    if anchor not in ids:
+                        continue
+                elif not any(x != pid and x in ids for x in planned):
+                    continue
+                elapsed = (self.today - date.fromisoformat(event["at"][:10])).days
+                break
+            if not person or elapsed is None or elapsed > gap:
+                person, gap = pid, elapsed
+            if gap is None:
+                break
+        return {"gap_person": person, "gap": gap, "solo": solo}
+
     def score(self, item):
-        age = (
-            self.today - date.fromisoformat(self.rows[item["id"]]["created"][:10])
-        ).days
-        gaps = [self.stats[pid]["days_since"] for pid in item["people"]]
-        gap = max((90 if g is None else g for g in gaps), default=0)
+        gap = item["gap"]
+        due = item["due_days"]
         return (
-            min(90, max(0, age))
-            + 2 * min(90, max(0, gap))
-            + (30 if item["due"] and item["due"] <= self.today.isoformat() else 0)
+            self.age_weight * min(90, item["age"])
+            + self.gap_weight
+            * (min(90, 90 if gap is None else gap) if item["gap_person"] else 0)
+            + PRIORITY[item["priority"]]
+            + (30 + min(30, due) if due is not None and due >= 0 else 0)
         )
 
     def suggest(self, people=(), minutes=0, skip=""):
@@ -449,6 +521,19 @@ class Board:
                 ),
                 id=digest(["ourtime-ha", item["uid"]]),
             )
+            if not event["keep"]:
+                choice = data.get("next_repeat")
+                if choice is None:
+                    if item["repeat"] != plan["repeat"]:
+                        event["nextRepeat"] = item["repeat"]
+                elif choice == "none":
+                    event["nextRepeat"] = None
+                elif choice == "completion":
+                    event["nextRepeat"] = {"unit": "completion"}
+                else:
+                    event["nextRepeat"] = checked_repeat(
+                        {"unit": choice, "every": data.get("every", 1)}
+                    )
             return event
         if self.owner and self.owner not in self.people:
             raise Invalid("Standardinitiator in den Optionen neu auswählen.")
@@ -456,7 +541,7 @@ class Board:
         if category and category not in self.categories:
             raise Invalid("Kategorie nicht gefunden.")
         repeat = {"unit": "completion"} if data.get("repeat") else None
-        return new_row(
+        row = new_row(
             "plan" if action == "add_idea" else "event",
             data["title"],
             self.now,
@@ -467,6 +552,16 @@ class Board:
             repeat,
             category,
         )
+
+        if action == "add_idea":
+            wish = data.get("wish", "")
+            if wish:
+                try:
+                    wish = date.fromisoformat(wish).isoformat()
+                except ValueError as exc:
+                    raise Invalid("Ungültiger Wunschtermin.") from exc
+            row.update(priority=data.get("priority", "nice"), wish=wish)
+        return row
 
     def public(self):
         return {

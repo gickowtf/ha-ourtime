@@ -32,6 +32,8 @@
           "write": "Allow new Markdown files",
           "owner": "Default initiator",
           "include": "Include initiator by default",
+          "gap": "Time since last shared activity (×)",
+          "age": "Age of idea (×)",
           "interval": "Polling interval in seconds"
         }
       }
