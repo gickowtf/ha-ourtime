@@ -27,7 +27,7 @@
     "step": {
       "init": {
         "title": "ourTime",
-        "description": "Verify the lists before enabling writes. Participants can be adjusted in the card.\n\nToday's plans take precedence. Otherwise, suggestions use current weather and start time. Equal times allow the whole day. One matching rule per category is enough. If rules are missing, create and sync categories in Obsidian first.",
+        "description": "Verify the lists before enabling writes. Participants can be adjusted in the card.\n\nToday's plans take precedence. Choose one or more categories per rule. Equal times allow the whole day. One matching rule per category is enough. Categories without rules remain eligible at any time and in any weather. If rules are missing, create and sync categories in Obsidian first.",
         "data": {
           "write": "Allow new Markdown files",
           "owner": "Default initiator",
@@ -42,7 +42,8 @@
     },
     "error": {
       "missing_weather": "Choose a weather entity or remove weather conditions.",
-      "invalid_weather": "Select a weather entity."
+      "invalid_weather": "Select a weather entity.",
+      "missing_categories": "Choose at least one category per rule."
     }
   }
 }

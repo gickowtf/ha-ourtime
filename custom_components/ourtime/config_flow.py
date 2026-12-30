@@ -7,7 +7,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .const import DEFAULTS, DOMAIN, vol
 from .dav import AuthError, DavError, WebDAV, base_url
 from .model import Invalid
-from .today import LABELS
+from .today import LABELS, category_ids
 
 
 class OurTimeFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -72,29 +72,84 @@ class OurTimeFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return await self.async_step_user(user_input)
 
 
-def rule_selector(categories, language):
-    lang = 0 if language == "de" else 1
+def category_names(board, rules, lang):
+    """Build a reversible display mapping, including archived or missing categories."""
+    titles = dict(board.categories)
+    for rule in rules:
+        for key in category_ids(rule):
+            if key not in titles:
+                row = board.rows.get(key)
+                if row and row["kind"] == "category":
+                    titles[key] = row["title"] + (" (archiviert)", " (archived)")[lang]
+                else:
+                    titles[key] = ("Fehlende Kategorie", "Missing category")[lang]
+    names = {}
+    used = set()
+    for key in sorted(titles, key=lambda key: (titles[key].casefold(), key)):
+        title = titles[key]
+        name = title
+        n = 1
+        while name in used:
+            n += 1
+            name = f"{title} ({n})"
+        used.add(name)
+        names[key] = name
+    return names
+
+
+def display_rules(rules, names, conditions):
+    result = []
+    for rule in rules:
+        item = {
+            "categories": [names[key] for key in category_ids(rule)],
+            "conditions": [conditions[code] for code in rule.get("conditions", [])],
+        }
+        for field in ("start", "end"):
+            if field in rule:
+                value = cv.time(rule[field])
+                item[field] = value.isoformat(
+                    timespec="seconds" if value.second else "minutes"
+                )
+        result.append(item)
+    return result
+
+
+def stored_rules(rules, names, conditions):
+    keys = {v: k for k, v in names.items()}
+    codes = {v: k for k, v in conditions.items()}
+    result = []
+    for rule in rules:
+        item = {
+            "categories": list(
+                dict.fromkeys(keys[name] for name in rule["categories"])
+            ),
+            "conditions": [codes[name] for name in rule.get("conditions", [])],
+        }
+        for field in ("start", "end"):
+            if field in rule:
+                item[field] = cv.time(rule[field]).isoformat()
+        result.append(item)
+    return result
+
+
+def rule_selector(names, conditions, lang):
+    # The HA object overview joins raw field values and ignores option labels.
     fields = {
-        "category": {
-            "label": ("Kategorie", "Category")[lang],
+        "categories": {
+            "label": ("Kategorien", "Categories")[lang],
             "required": True,
             "selector": selector.SelectSelector(
-                {
-                    "options": [
-                        {"value": key, "label": name}
-                        for key, name in categories.items()
-                    ]
-                }
+                {"options": list(names.values()), "multiple": True}
             ),
         },
         "start": {
             "label": ("Von (einschließlich)", "From (inclusive)")[lang],
-            "default": "00:00:00",
+            "default": "00:00",
             "selector": selector.TimeSelector(),
         },
         "end": {
             "label": ("Bis (ausschließlich)", "Until (exclusive)")[lang],
-            "default": "00:00:00",
+            "default": "00:00",
             "selector": selector.TimeSelector(),
         },
         "conditions": {
@@ -105,17 +160,15 @@ def rule_selector(categories, language):
             "selector": selector.SelectSelector(
                 {
                     "options": [
-                        {"value": code, "label": names[lang]}
-                        for code, names in LABELS.items()
+                        {"value": name, "label": LABELS[code][lang]}
+                        for code, name in conditions.items()
                     ],
                     "multiple": True,
                 }
             ),
         },
     }
-    return selector.ObjectSelector(
-        {"multiple": True, "fields": fields, "label_field": "category"}
-    )
+    return selector.ObjectSelector({"multiple": True, "fields": fields})
 
 
 class Options(config_entries.OptionsFlowWithReload):
@@ -123,23 +176,29 @@ class Options(config_entries.OptionsFlowWithReload):
         errors = {}
         cfg = {**DEFAULTS, **self.config_entry.options}
         board = self.config_entry.runtime_data.data
-        categories = dict(board.categories)
-        for rule in cfg.get("today_rules", []):
-            key = rule["category"]
-            categories.setdefault(key, board.rows.get(key, {}).get("title", key))
+        # Keep the form mapping stable even if a sync renames a category while editing.
+        if user_input is None:
+            self.lang = 0 if self.hass.config.language == "de" else 1
+            rules = cfg.get("today_rules", [])
+            self.names = category_names(board, rules, self.lang)
+            self.conditions = {
+                code: names[self.lang].split(" · ")[0] for code, names in LABELS.items()
+            }
+            self.conditions["rain"] = ("Regen aller Art", "All rain")[self.lang]
+            cfg["today_rules"] = display_rules(rules, self.names, self.conditions)
         if user_input is not None:
             rules = user_input.get("today_rules", [])
             weather = user_input.get("weather_entity", "")
-            if weather and not weather.startswith("weather."):
+            if any(not rule.get("categories") for rule in rules):
+                errors["base"] = "missing_categories"
+            elif weather and not weather.startswith("weather."):
                 errors["weather_entity"] = "invalid_weather"
             elif any(r.get("conditions") for r in rules) and not weather:
                 errors["base"] = "missing_weather"
             else:
-                # HA also accepts times such as 9:00. Persist canonical local times.
-                for rule in rules:
-                    for key in ("start", "end"):
-                        if key in rule:
-                            rule[key] = cv.time(rule[key]).isoformat()
+                user_input["today_rules"] = stored_rules(
+                    rules, self.names, self.conditions
+                )
                 user_input["interval"] = int(user_input["interval"])
                 if user_input["owner"] == "-":
                     user_input["owner"] = ""
@@ -152,13 +211,13 @@ class Options(config_entries.OptionsFlowWithReload):
                 description={"suggested_value": cfg.get("weather_entity")},
             ): selector.EntitySelector({"filter": {"domain": "weather"}})
         }
-        if categories:
+        if self.names:
             today_fields[
                 vol.Optional(
                     "today_rules",
                     description={"suggested_value": cfg.get("today_rules", [])},
                 )
-            ] = rule_selector(categories, self.hass.config.language)
+            ] = rule_selector(self.names, self.conditions, self.lang)
         return self.async_show_form(
             step_id="init",
             errors=errors,

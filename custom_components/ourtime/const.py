@@ -5,7 +5,7 @@ except ImportError:
 
 __all__ = ["DEFAULTS", "DOMAIN", "VERSION", "vol"]
 DOMAIN = "ourtime"
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 DEFAULTS = {
     "write": False,
     "owner": "",

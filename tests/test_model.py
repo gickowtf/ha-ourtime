@@ -291,3 +291,73 @@ def test_due_repeat_and_unchanged_uids():
         today_board(19, "rainy", plans=[plan, event]).suggest()["today_status"]
         == "planned"
     )
+
+
+def test_multi_category_rules_keep_unrestricted_ideas_and_show_reasons():
+    rules = [
+        {
+            "categories": ["out", "adventure"],
+            "start": "09:00",
+            "end": "19:00",
+            "conditions": ["good"],
+        }
+    ]
+    plans = [
+        new_row("plan", key, now, ["a"], category=key)
+        for key in ["out", "adventure", "art"]
+    ]
+    plans.append(new_row("plan", "Other", now, ["a"]))
+    b = today_board(17, "sunny", rules, plans, minute=40)
+    for item in b.ideas:
+        if item["category"] in ["out", "adventure"]:
+            assert item["today_status"] == "match"
+            assert item["today_reason"] == {
+                "weather": "Sonnig",
+                "until": int(now.replace(hour=19).timestamp()),
+                "local_end": "19:00",
+            }
+        else:
+            assert item["today_status"] == "free"
+            assert "today_reason" not in item
+    for hour, weather in [(19, "sunny"), (10, "rainy"), (18, None)]:
+        b = today_board(hour, weather, rules, plans)
+        assert b.suggest()["category"] in ("art", "")
+        assert b.suggest(skip=b.suggest()["uid"])["category"] in ("art", "")
+        assert len(b.ideas) == 4
+
+
+def test_overlapping_rules_use_matching_window_no_unrelated_weather():
+    rules = [
+        {
+            "categories": ["in", "out"],
+            "start": "09:00",
+            "end": "16:00",
+            "conditions": ["good"],
+        },
+        {"categories": ["in"], "start": "10:00", "end": "18:00"},
+        {"category": "in", "start": "19:00", "end": "20:00"},
+    ]
+    for order in [rules, list(reversed(rules))]:
+        b = today_board(12, "sunny", order)
+        assert b.suggest(["b"])["today_reason"] == {
+            "local_end": "18:00",
+            "until": int(now.replace(hour=18).timestamp()),
+        }
+        assert b.suggest(["a"])["today_reason"]["local_end"] == "16:00"
+        assert b.suggest(["a"])["today_reason"]["weather"] == "Sonnig"
+        assert today_board(17, "rainy", order).suggest()["title"] == "Buch"
+
+
+def test_reasons_skip_plans_and_use_local_midnight():
+    rules = [
+        {"categories": ["out"], "start": "21:00", "end": "01:00"},
+        {"category": "in", "conditions": ["good"]},
+    ]
+    b = today_board(23, "sunny", rules)
+    assert b.suggest(["a"])["today_reason"] == {
+        "local_end": "01:00",
+        "until": int(now.replace(day=29, hour=1).timestamp()),
+    }
+    assert b.suggest(["b"])["today_reason"] == {"weather": "Sonnig"}
+    plan = {**new_row("plan", "Kino", now, ["a"], category="out"), "wish": "2026-12-28"}
+    assert "today_reason" not in today_board(23, "sunny", rules, [plan]).suggest()

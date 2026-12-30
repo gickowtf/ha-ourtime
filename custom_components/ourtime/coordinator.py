@@ -71,6 +71,7 @@ class Coordinator(DataUpdateCoordinator):
         if self.data.today == now.date() and context(now, self.data.rules, weather) == (
             self.data.decisions,
             self.data.weather,
+            self.data.matches,
         ):
             return
         # A local change must not postpone the next WebDAV poll or clear a DAV error.

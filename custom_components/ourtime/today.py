@@ -1,6 +1,6 @@
 """Category windows evaluated against local HA time and the current weather."""
 
-from datetime import time
+from datetime import datetime, time, timedelta
 
 # Presets expand to the same state codes as the individual weather choices.
 PRESETS = {
@@ -49,24 +49,66 @@ def in_window(rule, now):
     return now >= start or now < end
 
 
+def category_ids(rule):
+    """Also accept the single category stored by versions through 0.1.2."""
+    if "categories" in rule:
+        return rule["categories"]
+    return [rule["category"]]
+
+
+def window_reason(rule, now, weather):
+    """Fixed local deadline and absolute time for dashboards in other time zones."""
+    reason = {}
+    if rule.get("conditions") and weather:
+        reason["weather"] = LABELS[weather][0]
+    start = time.fromisoformat(rule.get("start", "00:00"))
+    end = time.fromisoformat(rule.get("end", "00:00"))
+    if start == end:
+        return reason
+    day = now.date() + timedelta(days=int(end <= now.time()))
+    until = datetime.combine(day, end, tzinfo=now.tzinfo)
+    if until.timestamp() <= now.timestamp():
+        until = until.replace(fold=1)
+    reason["until"] = int(until.timestamp())
+    reason["local_end"] = end.isoformat(timespec="seconds" if end.second else "minutes")
+    return reason
+
+
 def context(now, rules, weather):
-    """Return one decision per category. Any matching window is enough."""
+    """Evaluate each window once and merge alternatives per category."""
     if weather not in LABELS or weather in PRESETS:
         weather = None
     decisions = {}
+    matches = {}
     for rule in rules:
-        key = rule["category"]
-        if decisions.get(key) == "match":
-            continue
-        if not in_window(rule, now.time()):
-            decisions.setdefault(key, "time")
-            continue
         allowed = rule.get("conditions", [])
-        if not allowed or any(weather in PRESETS.get(code, {code}) for code in allowed):
-            decisions[key] = "match"
+        if not in_window(rule, now.time()):
+            decision = "time"
+        elif not allowed or any(
+            weather in PRESETS.get(code, {code}) for code in allowed
+        ):
+            decision = "match"
+            reason = window_reason(rule, now, weather)
         else:
-            decisions[key] = "weather" if weather else "unknown"
-    return decisions, weather if any(r.get("conditions") for r in rules) else None
+            decision = "weather" if weather else "unknown"
+        for key in category_ids(rule):
+            # Prefer the longest matching window. An all-day rule has no deadline.
+            if decision == "match":
+                current = matches.get(key)
+                if current is None or reason.get("until", float("inf")) > current.get(
+                    "until", float("inf")
+                ):
+                    matches[key] = reason
+            # A match wins over a mismatch, then prefer an active window's reason.
+            if key not in decisions or (
+                decision != "time" and decisions[key] != "match"
+            ):
+                decisions[key] = decision
+    return (
+        decisions,
+        weather if any(r.get("conditions") for r in rules) else None,
+        matches,
+    )
 
 
 def status(item, decisions):

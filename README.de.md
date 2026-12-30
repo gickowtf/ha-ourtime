@@ -10,17 +10,21 @@ Diese Version unterstützt einen ourTime-Ordner mit Schema 1 aus dem Obsidian-Pl
 
 1. Ordne deinen Ideen in ourTime Kategorien zu. Nach der Synchronisation kannst du in der Karte auf **Aktualisieren** tippen.
 2. Öffne in Home Assistant **Einstellungen → Geräte & Dienste → ourTime → Konfigurieren**. Wähle unter **Für heute · Wetter-Entität** deine vorhandene Entität aus der Domäne `weather`. Für reine Zeitregeln kannst du das Feld leer lassen.
-3. Füge unter **Für heute · Regeln nach Kategorie** eine oder mehrere Regeln hinzu und speichere sie. Die Auswahl erscheint, sobald mindestens eine Kategorie vorhanden ist.
+3. Füge unter **Für heute · Regeln für Kategorien** eine oder mehrere Regeln hinzu und speichere sie. Die Auswahl erscheint, sobald mindestens eine Kategorie vorhanden ist.
 
-| Beispielkategorie | Von | Bis | Erlaubtes Wetter |
+Über das Stiftsymbol kannst du einer vorhandenen Regel weitere Kategorien hinzufügen. Wählst du „Draußen“ und „Abenteuer“ gemeinsam aus, gilt die Regel für Ideen aus jeder der beiden Kategorien. Die Übersicht zeigt die Namen, die eingestellten Zeiten und die Wetterauswahl. Vorhandene Einzelregeln aus 0.1.2 bleiben erhalten. Umbenennungen in Obsidian ändern die Zuordnung nicht.
+
+| Beispielkategorien | Von | Bis | Erlaubtes Wetter |
 | --- | --- | --- | --- |
-| Spielplatz | 09:00 | 19:00 | Gutes Wetter |
+| Draußen, Abenteuer | 09:00 | 19:00 | Gutes Wetter |
 | Basteln | 00:00 | 00:00 | Regen |
 | Vorlesen | 18:00 | 20:30 | Feld leer lassen |
 
 Diese Beispiele sind frei wählbar. Bei mehreren Wetterzuständen genügt ein Treffer. „Gutes Wetter“ umfasst sonnig und leicht bewölkt, „Trocken“ zusätzlich bewölkt und klare Nacht. „Regen“ umfasst Regen, Starkregen, Gewitter mit Regen und Schneeregen. Einzelne Bedingungen lassen sich auch direkt auswählen. Die Integration liest den aktuellen Zustand der gewählten Entität. Sie ruft keine Vorhersage ab.
 
-Die Zeit gilt für den **Start** in der lokalen Zeitzone von Home Assistant. Ab 19:00 entfällt im Beispiel der Spielplatz. Gleiche Uhrzeiten bedeuten ganztägig. Ein Fenster von 21:00 bis 01:00 reicht über Mitternacht. Wetter und Zeit müssen in derselben Regel passen. Für zwei alternative Zeitfenster legst du zwei Regeln für dieselbe Kategorie an.
+Die Zeit gilt für den **Start** in der lokalen Zeitzone von Home Assistant. Ab 19:00 entfallen im Beispiel spontane Vorschläge aus „Draußen“ und „Abenteuer“. Gleiche Uhrzeiten bedeuten ganztägig. Ein Fenster von 21:00 bis 01:00 reicht über Mitternacht. Wetter und Zeit müssen in derselben Regel passen. Für zwei alternative Zeitfenster legst du zwei Regeln für dieselbe Kategorie an.
+
+Die Karte erklärt, warum eine spontane Idee passt. Wenn das Wetter Teil der passenden Regel ist, siehst du den aktuellen Zustand, etwa „Gerade ist es sonnig.“ Bei einem begrenzten Zeitfenster zählt die Karte die restliche Zeit bis zum Ende herunter, etwa „Noch 1 Std. 20 Min. bis 19:00 Uhr“. Das ist die verbleibende Zeit zum Starten. Bei mehreren passenden Regeln für dieselbe Kategorie gilt das längste aktuell passende Fenster. Eine ganztägige Regel braucht keinen Countdown.
 
 **Reihenfolge der Vorschläge**
 
@@ -39,7 +43,7 @@ Jeder Tag seit dem letzten gemeinsamen Erlebnis zählt standardmäßig vier Punk
 
 Beim Abschließen einer Idee kannst du einmalig, sofort wieder, in einer Woche, in einem Monat oder ein eigenes Intervall wählen. Bereits gespeicherte Intervalle sind vorausgewählt. Bei Teilabschlüssen entscheidest du erst, wenn die Runde für alle beendet ist.
 
-Aktualisiere alle Obsidian-Geräte auf 0.1.4 oder neuer und die Integration auf 0.1.2. Starte Home Assistant neu und lade das Dashboard neu. Native To-do-Listen und Push-Aktionen führen die bestehende Wiederholung ohne Rückfrage fort.
+Aktualisiere alle Obsidian-Geräte auf 0.1.4 oder neuer und die Integration auf 0.1.3. Starte Home Assistant neu und lade das Dashboard neu. Native To-do-Listen und Push-Aktionen führen die bestehende Wiederholung ohne Rückfrage fort.
 
 ## Mit HACS installieren
 
@@ -149,7 +153,7 @@ homeassistant:
 - Schreibaktionen lesen zuerst erneut ein und erzeugen ausschließlich neue Dateien in `Activities` oder `Journal` mit `If-None-Match: *`. Bei Bedarf werden diese beiden Unterordner angelegt. Bestehende Dateien werden weder bearbeitet noch gelöscht. Halte die Nextcloud-Synchronisation aktuell. Gleichzeitige, noch nicht synchronisierte Abschlüsse in Obsidian und HA können doppelte Erlebnisse verursachen.
 - Bei Ausfall der Nextcloud wartet HA auf die nächste erfolgreiche Abfrage. Es gibt keine Offline-Schreibwarteschlange. Prüfe nach einem Timeout vor einem erneuten Versuch den Verlauf in HA und Nextcloud.
 - Bei Verbindungsfehlern prüfe WebDAV-Pfad, Zertifikat, App-Passwort und Ordnerfreigabe. Bei Formatfehlern prüfe auf fremde Markdown-Dateien, doppelte IDs oder Konfliktkopien in den fünf Ordnern. Pro Markdown-Datei gelten 2 MiB und 128 KiB für den YAML-Kopf.
-- Bei fehlender Karte prüfe die Integration, lade das Frontend vollständig neu und kontrolliere, ob `/ourtime-static/ourtime-card.js` erreichbar ist. Die Integration registriert das Modul selbst. Fehlt es weiterhin, füge unter *Einstellungen → Dashboards → ⋮ → Ressourcen* einmalig `/ourtime-static/ourtime-card.js?v=0.1.2` als JavaScript-Modul hinzu und lade die Seite neu.
+- Bei fehlender Karte prüfe die Integration, lade das Frontend vollständig neu und kontrolliere, ob `/ourtime-static/ourtime-card.js` erreichbar ist. Die Integration registriert das Modul selbst. Fehlt es weiterhin, füge unter *Einstellungen → Dashboards → ⋮ → Ressourcen* einmalig `/ourtime-static/ourtime-card.js?v=0.1.3` als JavaScript-Modul hinzu und lade die Seite neu.
 - Bei der Deinstallation zuerst optionale Pakete und Karten entfernen, die Integration löschen, dann den Komponentenordner entfernen und neu starten. Die erzeugten Markdown-Dateien bleiben erhalten.
 
 ## Weitere Informationen

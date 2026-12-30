@@ -164,7 +164,41 @@ try {
       assert.equal(await page.locator(".hero h3").innerText(), "Park");
       assert.match(
         await page.locator(".today-note").innerText(),
-        /Leicht bewölkt/,
+        /Gerade ist es leicht bewölkt/,
+      );
+      assert.equal(await page.locator(".time-left").count(), 0);
+      const until = await page.evaluate(
+        () => Math.floor(Date.now() / 1000) + 80 * 60,
+      );
+      await show({
+        ...weather,
+        ideas: weather.ideas.map((i) =>
+          i.title === "Park"
+            ? {
+                ...i,
+                today_reason: { weather: "Sonnig", until, local_end: "19:00" },
+              }
+            : i,
+        ),
+      });
+      assert.match(
+        await page.locator(".today-note").innerText(),
+        /Gerade ist es sonnig/,
+      );
+      assert.equal(
+        await page.locator(".time-left").innerText(),
+        "Noch 1 Std. 20 Min. bis 19:00 Uhr",
+      );
+      await widthOk();
+      await page.evaluate(() => {
+        const real = Date.now;
+        Date.now = () => real() + 60000;
+        window.card.tick();
+        Date.now = real;
+      });
+      assert.equal(
+        await page.locator(".time-left").innerText(),
+        "Noch 1 Std. 19 Min. bis 19:00 Uhr",
       );
       assert.equal(
         await page.getByRole("button", { name: "Andere Idee" }).count(),
@@ -201,6 +235,7 @@ try {
         ),
       });
       assert.equal(await page.locator(".hero h3").innerText(), "Knete");
+      assert.equal(await page.locator(".today-note").count(), 0);
       assert.match(
         await page.locator(".hero").innerText(),
         /FÜR HEUTE GEPLANT/,
@@ -208,7 +243,7 @@ try {
       await widthOk();
     }
     console.log(
-      "PASS weather, empty state, time window, planned priority and complete list at 320, 390 and 900 px",
+      "PASS weather, live countdown, empty state, time window, planned priority and complete list at 320, 390 and 900 px",
     );
   }
   await page.evaluate(() => window.card.setConfig({ read_only: true }));

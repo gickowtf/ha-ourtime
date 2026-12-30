@@ -397,26 +397,61 @@ async def run():
                         json.dumps({k: v.decode() for k, v in files.items()})
                     )
                 dirs.add("Categories")
-                for key, title in [("out", "Draußen"), ("in", "Kreativ")]:
+                for key, title in [
+                    ("out", "Draußen"),
+                    ("in", "Kreativ"),
+                    ("adventure", "Abenteuer"),
+                ]:
                     files[f"Categories/{key}.md"] = markdown(
                         {**profile(key, title), "kind": "category"}
                     )
                 await call("ourtime.refresh")
                 hass.states.async_set("weather.test", "sunny")
+                old_rule = {
+                    "category": "out",
+                    "start": "00:00:00",
+                    "end": "00:00:00",
+                    "conditions": ["good"],
+                }
+                hass.config_entries.async_update_entry(
+                    entry,
+                    options={
+                        **entry.options,
+                        "today_rules": [old_rule],
+                        "weather_entity": "weather.test",
+                    },
+                )
+                await hass.config_entries.async_reload(entry.entry_id)
+                await hass.async_block_till_done()
+
+                def editor(flow):
+                    schema = flow["data_schema"].schema
+                    key = next(k for k in schema if str(k) == "today_rules")
+                    return key.description["suggested_value"], schema[key].serialize()[
+                        "selector"
+                    ]["object"]
+
                 flow = await hass.config_entries.options.async_init(entry.entry_id)
+                current, definition = editor(flow)
+                assert current[0]["categories"] == ["Draußen"]
+                assert current[0]["conditions"] == ["Gutes Wetter"]
+                assert definition["fields"]["categories"]["selector"]["select"][
+                    "multiple"
+                ]
+                assert "label_field" not in definition
                 opts = {
                     **entry.options,
                     "interval": 3600,
                     "today_rules": [
-                        {
-                            "category": "out",
-                            "start": "00:00:00",
-                            "end": "00:00:00",
-                            "conditions": ["good"],
-                        },
-                        {"category": "in", "conditions": ["rain"]},
+                        {**current[0], "categories": ["Draußen", "Abenteuer"]},
+                        {"categories": ["Kreativ"], "conditions": ["Regen aller Art"]},
                     ],
                 }
+                opts.pop("weather_entity")
+                empty = await hass.config_entries.options.async_configure(
+                    flow["flow_id"], {**opts, "today_rules": [{"categories": []}]}
+                )
+                assert empty["errors"]["base"] == "missing_categories"
                 bad = await hass.config_entries.options.async_configure(
                     flow["flow_id"], opts
                 )
@@ -427,7 +462,15 @@ async def run():
                 )
                 assert saved["type"] == "create_entry", saved
                 await hass.async_block_till_done()
-                assert entry.options["today_rules"] == opts["today_rules"]
+                assert entry.options["today_rules"][0]["categories"] == [
+                    "out",
+                    "adventure",
+                ]
+                assert entry.options["today_rules"][0]["conditions"] == ["good"]
+                assert entry.runtime_data.data.decisions["adventure"] == "match"
+                print(
+                    "PASS 0.1.2 upgrade, readable category names, required multi-select and stable IDs"
+                )
                 for key, title in [("out", "Park"), ("in", "Knete")]:
                     await call(
                         "ourtime.add_idea", title=title, people=["Sky"], category=key
@@ -461,9 +504,15 @@ async def run():
                 from homeassistant.util import dt as dt_util
 
                 flow = await hass.config_entries.options.async_init(entry.entry_id)
+                current, _ = editor(flow)
+                assert current[0]["categories"] == ["Draußen", "Abenteuer"]
                 opts["today_rules"] = [
-                    {"category": "out", "start": "9:00", "end": "19:00"},
-                    {"category": "in", "start": "19:00", "end": "9:00"},
+                    {
+                        "categories": ["Draußen", "Abenteuer"],
+                        "start": "9:00",
+                        "end": "19:00",
+                    },
+                    {"categories": ["Kreativ"], "start": "19:00", "end": "9:00"},
                 ]
                 opts.pop("weather_entity")
                 saved = await hass.config_entries.options.async_configure(
@@ -485,6 +534,16 @@ async def run():
                         co.update_context(None)
                         assert state("sensor.ourtime_sky_suggestion").state == expected
                 print("PASS rule edits, weather removal and live 19:00 cutoff")
+                files["Categories/out.md"] = markdown(
+                    {**profile("out", "Frische Luft"), "kind": "category"}
+                )
+                await call("ourtime.refresh")
+                flow = await hass.config_entries.options.async_init(entry.entry_id)
+                current, _ = editor(flow)
+                assert current[0]["categories"] == ["Frische Luft", "Abenteuer"]
+                assert current[0]["start"] == "09:00"
+                hass.config_entries.options.async_abort(flow["flow_id"])
+                print("PASS renamed category follows ID and preserves shared window")
                 assert await hass.config_entries.async_unload(entry.entry_id)
                 print("PASS unload")
         finally:

@@ -1,8 +1,11 @@
-# Testbericht · ourTime für Home Assistant 0.1.2
+# Testbericht · ourTime für Home Assistant 0.1.3
 
 ## Geprüft
 
-- 26 bestandene Python-Tests zu Kalenderterminen, Teilnahmelisten, Gruppen, Archivierung, Zeitbudget, Rücknahme, Markdown, WebDAV und fehlerhaften Eingaben. Neue Fälle prüfen die Wetterzustände, ausgefallene Wetterdaten, Uhrzeitgrenzen, Mitternacht, mehrere Regeln und den Vorrang heutiger Termine bei Personen- und Zeitfiltern.
+- Die Integration liest Einzelregeln aus 0.1.2. Der Test im Optionsdialog von Home Assistant Core ergänzt eine zweite Kategorie, prüft leere Auswahlen, liest gespeicherte IDs zurück und benennt eine Kategorie um. Die Regel bleibt zugeordnet.
+- Weitere Tests prüfen überlappende Zeitfenster, Mitternacht, Wetterbegründungen und die freie Auswahl von Kategorien ohne Regel. Der Browser prüft den Minutenwechsel in der Karte und die Anzeige für ganztägige Regeln und feste Termine.
+
+- 29 bestandene Python-Tests zu Kalenderterminen, Teilnahmelisten, Gruppen, Archivierung, Zeitbudget, Rücknahme, Markdown, WebDAV und fehlerhaften Eingaben. Neue Fälle prüfen die Wetterzustände, ausgefallene Wetterdaten, Uhrzeitgrenzen, Mitternacht, mehrere Regeln und den Vorrang heutiger Termine bei Personen- und Zeitfiltern.
 - Home Assistant Core 2026.12.3 unter Python 3.14 mit isolierter Konfiguration und einem temporären HTTPS-WebDAV-Server. Verbindung, fehlerhaftes Passwort, Schreibschutz, Benutzerberechtigungen, ETag-Wiederverwendung, neue Profile, gemeinsame Abschlüsse, Folgezyklen, veraltete UIDs, spontane Erlebnisse, Auswertungen und Entladen liefen erfolgreich. Die JS-Ressource wurde im Frontend registriert und per HTTP abgerufen.
 - Der deutsche Assist-Agent verarbeitete vier Texteingaben. Das optionale Push-Skript wurde mit einem simulierten Benachrichtigungsdienst und drei verschiedenen Rückmeldungen getestet. Auch das Paket für die Samstagsidee wurde im Test geladen.
 - Chromium mit Playwright und den echten Board-Attributen aus dem Core-Test. Bei 320, 390 und 900 CSS-Pixeln wurden Navigation, Auswahl, Formulare und Aktionsdaten geprüft. Auch der visuelle Editor und die schreibgeschützte Anzeige bestanden die Tests. Die HA-Kartenelemente, Icons und Serviceaufrufe waren im Browser simuliert.

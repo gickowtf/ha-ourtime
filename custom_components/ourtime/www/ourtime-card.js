@@ -5,6 +5,15 @@ const priorities = {
   heart: "❤️ Liegt mir am Herzen",
   promised: "⭐ Versprochen",
 };
+const weatherText = {
+  Sonnig: "☀️ Gerade ist es sonnig.",
+  "Leicht bewölkt": "🌤️ Gerade ist es leicht bewölkt.",
+  Bewölkt: "☁️ Gerade ist es bewölkt.",
+  Regen: "🌧️ Gerade regnet es.",
+  Starkregen: "🌧️ Gerade regnet es stark.",
+  Schnee: "❄️ Gerade schneit es.",
+  Nebel: "🌫️ Gerade ist es neblig.",
+};
 const relative = (n) =>
   n === 0
     ? "heute"
@@ -200,6 +209,29 @@ class OurTimeCard extends HTMLElement {
     this.index = 0;
     this.limit = 6;
   }
+  connectedCallback() {
+    this.tick();
+  }
+  disconnectedCallback() {
+    clearTimeout(this.timer);
+  }
+  tick() {
+    clearTimeout(this.timer);
+    if (!this.countdown || !this.isConnected) return;
+    const { node, until, end } = this.countdown;
+    const left = until * 1000 - Date.now();
+    if (left <= 0) {
+      node.textContent = "Zeitfenster beendet";
+      return;
+    }
+    const minutes = Math.ceil(left / 60000);
+    const hours = Math.floor(minutes / 60);
+    const parts = [];
+    if (hours) parts.push(hours + " Std.");
+    if (minutes % 60) parts.push((minutes % 60) + " Min.");
+    node.textContent = "Noch " + parts.join(" ") + " bis " + end + " Uhr";
+    this.timer = setTimeout(() => this.tick(), (left % 60000 || 60000) + 50);
+  }
   static getStubConfig() {
     return { title: "ourTime" };
   }
@@ -225,6 +257,8 @@ class OurTimeCard extends HTMLElement {
   draw() {
     if (!this.config || !this.api) return;
     const s = this.last;
+    clearTimeout(this.timer);
+    this.countdown = null;
     this.shadowRoot.replaceChildren();
     node(this.shadowRoot, "style", "", sheet);
     const root = div(node(this.shadowRoot, "ha-card"), "body");
@@ -621,17 +655,28 @@ class OurTimeCard extends HTMLElement {
         top = div(hero, "kicker");
       icon(top, "weather-sunset");
       node(top, "span", "", planned.length ? "Für heute geplant" : "Für heute");
-      if (!planned.length && candidate.today_status === "match") {
-        div(
-          hero,
-          "today-note",
-          a.today_weather
-            ? "Aktuell · " + a.today_weather
-            : "Im passenden Zeitfenster",
-        );
-      }
       node(hero, "h3", "", candidate.title);
       node(hero, "p", "", meta(candidate));
+      if (!planned.length && candidate.today_status === "match") {
+        const reason = candidate.today_reason ?? { weather: a.today_weather };
+        if (reason.weather || reason.until) {
+          const note = div(hero, "today-note");
+          if (reason.weather)
+            div(
+              note,
+              "",
+              weatherText[reason.weather] ?? "Wetter · " + reason.weather,
+            );
+          if (reason.until) {
+            this.countdown = {
+              node: div(note, "time-left"),
+              until: reason.until,
+              end: reason.local_end,
+            };
+            this.tick();
+          }
+        }
+      }
       if (candidate.priority) {
         const why = div(hero, "why"),
           { age, gap, gap_person, solo, due_days } = candidate;

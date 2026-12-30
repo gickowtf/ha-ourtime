@@ -273,7 +273,7 @@ class Board:
         self.today = now.date()
         self.now = now
         self.rules = options.get("today_rules", [])
-        self.decisions, self.weather = context(now, self.rules, weather)
+        self.decisions, self.weather, self.matches = context(now, self.rules, weather)
         self.people = {
             k: r["title"]
             for k, r in rows.items()
@@ -383,6 +383,8 @@ class Board:
                 **self.last_together(plan, planned, pending),
             )
             item["today_status"] = status(item, self.decisions)
+            if item["today_status"] == "match":
+                item["today_reason"] = self.matches[item["category"]]
             self.ideas.append(item)
         self.ideas.sort(key=lambda i: (-self.score(i), i["title"].casefold(), i["id"]))
         for key, stats in self.stats.items():
