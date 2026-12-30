@@ -396,6 +396,95 @@ async def run():
                     Path(sys.argv[1]).write_text(
                         json.dumps({k: v.decode() for k, v in files.items()})
                     )
+                dirs.add("Categories")
+                for key, title in [("out", "Draußen"), ("in", "Kreativ")]:
+                    files[f"Categories/{key}.md"] = markdown(
+                        {**profile(key, title), "kind": "category"}
+                    )
+                await call("ourtime.refresh")
+                hass.states.async_set("weather.test", "sunny")
+                flow = await hass.config_entries.options.async_init(entry.entry_id)
+                opts = {
+                    **entry.options,
+                    "interval": 3600,
+                    "today_rules": [
+                        {
+                            "category": "out",
+                            "start": "00:00:00",
+                            "end": "00:00:00",
+                            "conditions": ["good"],
+                        },
+                        {"category": "in", "conditions": ["rain"]},
+                    ],
+                }
+                bad = await hass.config_entries.options.async_configure(
+                    flow["flow_id"], opts
+                )
+                assert bad["errors"]["base"] == "missing_weather", bad
+                opts["weather_entity"] = "weather.test"
+                saved = await hass.config_entries.options.async_configure(
+                    flow["flow_id"], opts
+                )
+                assert saved["type"] == "create_entry", saved
+                await hass.async_block_till_done()
+                assert entry.options["today_rules"] == opts["today_rules"]
+                for key, title in [("out", "Park"), ("in", "Knete")]:
+                    await call(
+                        "ourtime.add_idea", title=title, people=["Sky"], category=key
+                    )
+                assert (await call("ourtime.suggest", people=["Sky"]))[
+                    "title"
+                ] == "Park"
+                previous = counts["GET"]
+                for weather, expected in [
+                    ("rainy", "Knete"),
+                    ("unavailable", None),
+                    ("partlycloudy", "Park"),
+                ]:
+                    hass.states.async_set("weather.test", weather)
+                    await hass.async_block_till_done()
+                    assert (await call("ourtime.suggest", people=["Sky"])).get(
+                        "title"
+                    ) == expected
+                    assert state("sensor.ourtime_sky_suggestion").state == (
+                        expected or "unknown"
+                    )
+                    assert state("todo.ourtime_sky").state == "2"
+                    assert counts["GET"] == previous
+                print(
+                    "PASS rules editor, weather updates without polling, service and sensors, complete to-do lists"
+                )
+                if len(sys.argv) > 1:
+                    Path(sys.argv[1]).with_name("weather-board.json").write_text(
+                        json.dumps(dict(state().attributes))
+                    )
+                from homeassistant.util import dt as dt_util
+
+                flow = await hass.config_entries.options.async_init(entry.entry_id)
+                opts["today_rules"] = [
+                    {"category": "out", "start": "9:00", "end": "19:00"},
+                    {"category": "in", "start": "19:00", "end": "9:00"},
+                ]
+                opts.pop("weather_entity")
+                saved = await hass.config_entries.options.async_configure(
+                    flow["flow_id"], opts
+                )
+                assert saved["type"] == "create_entry", saved
+                await hass.async_block_till_done()
+                assert "weather_entity" not in entry.options
+                assert entry.options["today_rules"][0]["start"] == "09:00:00"
+                co = entry.runtime_data
+                now = dt_util.now()
+                for hour, expected in [(18, "Park"), (19, "Knete")]:
+                    with patch(
+                        "custom_components.ourtime.coordinator.dt_util"
+                    ) as clock:
+                        clock.now.return_value = now.replace(
+                            hour=hour, minute=0, second=0
+                        )
+                        co.update_context(None)
+                        assert state("sensor.ourtime_sky_suggestion").state == expected
+                print("PASS rule edits, weather removal and live 19:00 cutoff")
                 assert await hass.config_entries.async_unload(entry.entry_id)
                 print("PASS unload")
         finally:

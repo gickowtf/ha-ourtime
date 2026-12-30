@@ -76,6 +76,9 @@ input[type=radio],input[type=checkbox]{width:19px;height:19px;accent-color:var(-
 .statline{background:var(--tint);border-radius:14px;padding:14px;margin:12px 0}
 .statline b{font-size:20px;display:block;font-weight:600}
 .statline span{font-size:12px;color:var(--muted)}
+.later{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+.later summary{color:var(--muted);font-weight:550;cursor:pointer;padding:7px 0}
+.today-note{font-size:13px;font-weight:550;line-height:1.4;margin-top:8px;overflow-wrap:anywhere}
 .form{margin-top:12px}
 .form .tools{margin:16px 0 0}
 .form .row{margin-top:7px}
@@ -559,8 +562,8 @@ class OurTimeCard extends HTMLElement {
     const match = (i) =>
       focus.every((id) => i.people.includes(id)) &&
       (!group || group.members.length);
-    const line = (title, text, fn, ico, color) => {
-      const l = div(root, "item");
+    const line = (title, text, fn, ico, color, host = root) => {
+      const l = div(host, "item");
       if (color && /^#[a-f0-9]{6}$/i.test(color))
         div(l, "dot").style.backgroundColor = color;
       const wrap = div(l, "grow");
@@ -600,16 +603,33 @@ class OurTimeCard extends HTMLElement {
         );
       return;
     }
-    const list = a.ideas.filter(
+    const visible = a.ideas.filter(
       (i) =>
         match(i) && (!this.minutes || !i.minutes || i.minutes <= this.minutes),
     );
-    const candidate = list[this.index % list.length];
+    const planned = visible.filter((i) => i.today_status === "planned");
+    const list = planned.length
+      ? planned
+      : visible.filter(
+          (i) => !i.today_status || ["free", "match"].includes(i.today_status),
+        );
+    const pool = new Set(list);
+    const later = visible.filter((i) => !pool.has(i));
+    const candidate = list.length ? list[this.index % list.length] : null;
     if (!this.tab && candidate) {
       const hero = div(root, "hero"),
         top = div(hero, "kicker");
       icon(top, "weather-sunset");
-      node(top, "span", "", "Für heute");
+      node(top, "span", "", planned.length ? "Für heute geplant" : "Für heute");
+      if (!planned.length && candidate.today_status === "match") {
+        div(
+          hero,
+          "today-note",
+          a.today_weather
+            ? "Aktuell · " + a.today_weather
+            : "Im passenden Zeitfenster",
+        );
+      }
       node(hero, "h3", "", candidate.title);
       node(hero, "p", "", meta(candidate));
       if (candidate.priority) {
@@ -704,7 +724,16 @@ class OurTimeCard extends HTMLElement {
           root,
           "p",
           "info",
-          "Keine passende Idee. Ändere die Auswahl oder lege eine Idee an.",
+          later.length
+            ? "Für heute passt gerade keine der offenen Ideen."
+            : "Keine passende Idee. Ändere die Auswahl oder lege eine Idee an.",
+        );
+      if (later.some((i) => i.today_status === "unknown"))
+        node(
+          root,
+          "p",
+          "info",
+          "Wetter nicht verfügbar. Wetterabhängige Ideen warten auf aktuelle Daten.",
         );
       const rest = list.filter((i) => i !== candidate);
       for (const item of rest.slice(0, this.limit))
@@ -719,6 +748,44 @@ class OurTimeCard extends HTMLElement {
           this.limit += 6;
           this.draw();
         });
+      if (later.length) {
+        const more = node(root, "details", "later");
+        more.open = !!this.showLater;
+        more.ontoggle = () => {
+          if (more.isConnected) this.showLater = more.open;
+        };
+        node(
+          more,
+          "summary",
+          "",
+          "Weitere offene Ideen (" + later.length + ")",
+        );
+        const reason = {
+          weather: "Wetter passt gerade nicht",
+          time: "Außerhalb des Zeitfensters",
+          unknown: "Wetter nicht verfügbar",
+        };
+        for (const item of later.slice(0, this.limit)) {
+          const label =
+            item.today_status === "future"
+              ? "Geplant für " + item.due.split("-").reverse().join(".")
+              : reason[item.today_status] || "Spontane Idee";
+          line(
+            item.title,
+            meta(item) + " · " + label,
+            writable ? () => open("complete", item) : null,
+            "check",
+            null,
+            more,
+          );
+        }
+        if (later.length > this.limit)
+          btn(more, "Mehr anzeigen", () => {
+            this.showLater = true;
+            this.limit += 6;
+            this.draw();
+          });
+      }
     }
   }
   async send(action, data) {

@@ -178,3 +178,116 @@ def test_partial_defers_repeat():
         encode({**e, "nextRepeat": {"unit": "day", "every": 0}})
     with pytest.raises(Invalid):
         encode({**plan, "priority": "urgent"})
+
+
+def today_board(hour=12, weather="sunny", rules=None, plans=None, minute=0):
+    if rules is None:
+        rules = [
+            {
+                "category": "out",
+                "start": "09:00",
+                "end": "19:00",
+                "conditions": ["good"],
+            },
+            {"category": "in", "conditions": ["rain"]},
+        ]
+    if plans is None:
+        plans = [
+            new_row("plan", "Park", now, ["a"], category="out"),
+            new_row("plan", "Buch", now, ["b"], category="in"),
+        ]
+    return Board(
+        {r["id"]: r for r in [p, q, *plans]},
+        now.replace(hour=hour, minute=minute),
+        {"write": True, "today_rules": rules},
+        weather,
+    )
+
+
+@pytest.mark.parametrize(
+    ("hour", "minute", "weather", "title"),
+    [
+        (8, 59, "sunny", None),
+        (9, 0, "sunny", "Park"),
+        (18, 59, "partlycloudy", "Park"),
+        (19, 0, "sunny", None),
+        (12, 0, "rainy", "Buch"),
+        (19, 0, "pouring", "Buch"),
+        (12, 0, "lightning-rainy", "Buch"),
+        (12, 0, "cloudy", None),
+        (12, 0, "unknown", None),
+        (12, 0, "unavailable", None),
+        (12, 0, None, None),
+    ],
+)
+def test_today_rules(hour, minute, weather, title):
+    b = today_board(hour, weather, minute=minute)
+    assert (b.suggest() or {}).get("title") == title
+    assert b.stats[""]["suggestion"] == title
+    assert len(b.ideas) == b.stats[""]["open"] == 2
+    assert (
+        b.make("complete", {"uid": b.ideas[0]["uid"]})["title"] == b.ideas[0]["title"]
+    )
+
+
+def test_scheduled_wins_only_within_scope_and_budget():
+    plan = new_row("plan", "Ausflug", now, ["a"], minutes=60, category="out")
+    plan["wish"] = "2026-12-28"
+    future = {
+        **plan,
+        "id": "next",
+        "title": "Morgen",
+        "wish": "2026-12-29",
+        "priority": "promised",
+    }
+    overdue = {**plan, "id": "old", "title": "Gestern", "wish": "2026-12-27"}
+    free = new_row("plan", "Puzzle", now, ["b"], minutes=10)
+    b = today_board(20, "rainy", plans=[future, overdue, free, plan])
+    assert b.suggest()["title"] == "Ausflug"
+    assert b.suggest(skip=b.suggest()["uid"]) is None
+    assert b.suggest(people=["b"])["title"] == "Puzzle"
+    assert b.suggest(minutes=20)["title"] == "Puzzle"
+    assert b.stats["a"]["suggestion"] == "Ausflug"
+    assert today_board(12, "sunny", plans=[future]).suggest() is None
+    assert today_board(20, "sunny", plans=[overdue]).suggest() is None
+    assert today_board(12, "sunny", plans=[overdue]).suggest()["title"] == "Gestern"
+
+
+def test_midnight_and_alternative_windows():
+    rules = [
+        {"category": "out", "start": "21:00:00", "end": "01:00:00"},
+        {
+            "category": "out",
+            "start": "11:00",
+            "end": "12:00",
+            "conditions": ["snowy", "cloudy"],
+        },
+    ]
+    assert today_board(23, None, rules).suggest(["a"])
+    assert today_board(0, None, rules).suggest(["a"])
+    assert today_board(1, None, rules).suggest(["a"]) is None
+    assert today_board(11, "snowy", rules).suggest(["a"])
+    assert today_board(11, "rainy", rules).suggest(["a"]) is None
+    assert today_board(19, None, rules).suggest(["b"])
+    assert today_board(11, "cloudy", rules).suggest(["a"])
+    assert today_board(12, "cloudy", rules).suggest(["a"]) is None
+
+
+def test_due_repeat_and_unchanged_uids():
+    plan = new_row(
+        "plan",
+        "Spielen",
+        now,
+        ["a"],
+        repeat={"unit": "week", "every": 1},
+        category="out",
+    )
+    uid = today_board(plans=[plan]).ideas[0]["uid"]
+    b = today_board(19, "rainy", plans=[plan])
+    assert uid == b.ideas[0]["uid"]
+    event = b.make("complete", {"uid": uid})
+    event["at"] = "2026-12-21T09:00"
+    assert (
+        today_board(19, "rainy", plans=[plan, event]).suggest()["today_status"]
+        == "planned"
+    )

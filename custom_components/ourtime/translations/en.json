@@ -27,16 +27,22 @@
     "step": {
       "init": {
         "title": "ourTime",
-        "description": "Verify the lists before enabling writes. Participants can be adjusted in the card.",
+        "description": "Verify the lists before enabling writes. Participants can be adjusted in the card.\n\nToday's plans take precedence. Otherwise, suggestions use current weather and start time. Equal times allow the whole day. One matching rule per category is enough. If rules are missing, create and sync categories in Obsidian first.",
         "data": {
           "write": "Allow new Markdown files",
           "owner": "Default initiator",
           "include": "Include initiator by default",
           "gap": "Time since last shared activity (×)",
           "age": "Age of idea (×)",
-          "interval": "Polling interval in seconds"
+          "interval": "Polling interval in seconds",
+          "weather_entity": "For today · Weather entity",
+          "today_rules": "For today · Category rules"
         }
       }
+    },
+    "error": {
+      "missing_weather": "Choose a weather entity or remove weather conditions.",
+      "invalid_weather": "Select a weather entity."
     }
   }
 }

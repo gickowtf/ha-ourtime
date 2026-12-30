@@ -6,6 +6,29 @@ Eine gemeinsame Idee für mehrere Menschen erscheint in jeder passenden To-do-Li
 
 Diese Version unterstützt einen ourTime-Ordner mit Schema 1 aus dem Obsidian-Plugin 0.1.4. Getestet mit Home Assistant Core 2026.12.3. Die Karte ist in der Integration enthalten. Du brauchst weder einen separaten Dienst noch KI, MQTT oder eine laufende Obsidian-App. Home Assistant muss deine Nextcloud über HTTPS erreichen können. Bei einer lokal erreichbaren Nextcloud funktioniert der Kern der Integration auch ohne Internet. Obsidian bleibt wie bisher offline nutzbar.
 
+## Für heute · Wetter und Uhrzeit
+
+1. Ordne deinen Ideen in ourTime Kategorien zu. Nach der Synchronisation kannst du in der Karte auf **Aktualisieren** tippen.
+2. Öffne in Home Assistant **Einstellungen → Geräte & Dienste → ourTime → Konfigurieren**. Wähle unter **Für heute · Wetter-Entität** deine vorhandene Entität aus der Domäne `weather`. Für reine Zeitregeln kannst du das Feld leer lassen.
+3. Füge unter **Für heute · Regeln nach Kategorie** eine oder mehrere Regeln hinzu und speichere sie. Die Auswahl erscheint, sobald mindestens eine Kategorie vorhanden ist.
+
+| Beispielkategorie | Von | Bis | Erlaubtes Wetter |
+| --- | --- | --- | --- |
+| Spielplatz | 09:00 | 19:00 | Gutes Wetter |
+| Basteln | 00:00 | 00:00 | Regen |
+| Vorlesen | 18:00 | 20:30 | Feld leer lassen |
+
+Diese Beispiele sind frei wählbar. Bei mehreren Wetterzuständen genügt ein Treffer. „Gutes Wetter“ umfasst sonnig und leicht bewölkt, „Trocken“ zusätzlich bewölkt und klare Nacht. „Regen“ umfasst Regen, Starkregen, Gewitter mit Regen und Schneeregen. Einzelne Bedingungen lassen sich auch direkt auswählen. Die Integration liest den aktuellen Zustand der gewählten Entität. Sie ruft keine Vorhersage ab.
+
+Die Zeit gilt für den **Start** in der lokalen Zeitzone von Home Assistant. Ab 19:00 entfällt im Beispiel der Spielplatz. Gleiche Uhrzeiten bedeuten ganztägig. Ein Fenster von 21:00 bis 01:00 reicht über Mitternacht. Wetter und Zeit müssen in derselben Regel passen. Für zwei alternative Zeitfenster legst du zwei Regeln für dieselbe Kategorie an.
+
+**Reihenfolge der Vorschläge**
+
+- Innerhalb der ausgewählten Personen und des Zeitbudgets haben offene ourTime-Ideen mit heutigem Wunschtermin oder heute fälliger Wiederholung Vorrang. Für sie gelten die Wetter- und Zeitregeln auch bei „Andere Idee“ nicht. Externe Kalender werden nicht ausgewertet.
+- Ohne heutigen Termin greift die bisherige Gewichtung unter den passenden Ideen. Frühere Wunschtermine nehmen daran teil. Künftige Termine warten bis zu ihrem Datum. Kategorien ohne Regel und Ideen ohne Kategorie sind jederzeit möglich.
+- Fehlen Wetterdaten, setzt ourTime wetterabhängige Vorschläge aus. Die Karte zeigt die übrigen offenen Ideen mit dem jeweiligen Grund im aufklappbaren Bereich. Die normalen To-do-Listen bleiben vollständig.
+- Die Regeln gelten für die Karte, die Vorschlagssensoren und `ourtime.suggest` einschließlich der Beispiele für Assist und Push. Ein Wetterwechsel oder das Ende eines Zeitfensters aktualisiert die Auswahl lokal. Der Nextcloud-Abruf behält sein Intervall.
+
 ## Warum diese Idee heute passt
 
 Wähle die Priorität unter **Neue Idee** in der Karte. Zur Wahl stehen 💭 Irgendwann, 🙂 Wäre schön, ❤️ Liegt mir am Herzen und ⭐ Versprochen. Bisherige Ideen starten mit „Wäre schön“. Die Vorschläge zeigen die Priorität, die Wartezeit, das letzte gemeinsame Erlebnis und einen vorhandenen Wunschtermin.
@@ -16,7 +39,7 @@ Jeder Tag seit dem letzten gemeinsamen Erlebnis zählt standardmäßig vier Punk
 
 Beim Abschließen einer Idee kannst du einmalig, sofort wieder, in einer Woche, in einem Monat oder ein eigenes Intervall wählen. Bereits gespeicherte Intervalle sind vorausgewählt. Bei Teilabschlüssen entscheidest du erst, wenn die Runde für alle beendet ist.
 
-Aktualisiere alle Obsidian-Geräte auf 0.1.4 und die Integration auf 0.1.1. Starte Home Assistant neu und lade das Dashboard neu. Native To-do-Listen und Push-Aktionen führen die bestehende Wiederholung ohne Rückfrage fort.
+Aktualisiere alle Obsidian-Geräte auf 0.1.4 oder neuer und die Integration auf 0.1.2. Starte Home Assistant neu und lade das Dashboard neu. Native To-do-Listen und Push-Aktionen führen die bestehende Wiederholung ohne Rückfrage fort.
 
 ## Mit HACS installieren
 
@@ -126,7 +149,7 @@ homeassistant:
 - Schreibaktionen lesen zuerst erneut ein und erzeugen ausschließlich neue Dateien in `Activities` oder `Journal` mit `If-None-Match: *`. Bei Bedarf werden diese beiden Unterordner angelegt. Bestehende Dateien werden weder bearbeitet noch gelöscht. Halte die Nextcloud-Synchronisation aktuell. Gleichzeitige, noch nicht synchronisierte Abschlüsse in Obsidian und HA können doppelte Erlebnisse verursachen.
 - Bei Ausfall der Nextcloud wartet HA auf die nächste erfolgreiche Abfrage. Es gibt keine Offline-Schreibwarteschlange. Prüfe nach einem Timeout vor einem erneuten Versuch den Verlauf in HA und Nextcloud.
 - Bei Verbindungsfehlern prüfe WebDAV-Pfad, Zertifikat, App-Passwort und Ordnerfreigabe. Bei Formatfehlern prüfe auf fremde Markdown-Dateien, doppelte IDs oder Konfliktkopien in den fünf Ordnern. Pro Markdown-Datei gelten 2 MiB und 128 KiB für den YAML-Kopf.
-- Bei fehlender Karte prüfe die Integration, lade das Frontend vollständig neu und kontrolliere, ob `/ourtime-static/ourtime-card.js` erreichbar ist. Die Integration registriert das Modul selbst. Fehlt es weiterhin, füge unter *Einstellungen → Dashboards → ⋮ → Ressourcen* einmalig `/ourtime-static/ourtime-card.js?v=0.1.1` als JavaScript-Modul hinzu und lade die Seite neu.
+- Bei fehlender Karte prüfe die Integration, lade das Frontend vollständig neu und kontrolliere, ob `/ourtime-static/ourtime-card.js` erreichbar ist. Die Integration registriert das Modul selbst. Fehlt es weiterhin, füge unter *Einstellungen → Dashboards → ⋮ → Ressourcen* einmalig `/ourtime-static/ourtime-card.js?v=0.1.2` als JavaScript-Modul hinzu und lade die Seite neu.
 - Bei der Deinstallation zuerst optionale Pakete und Karten entfernen, die Integration löschen, dann den Komponentenordner entfernen und neu starten. Die erzeugten Markdown-Dateien bleiben erhalten.
 
 ## Weitere Informationen

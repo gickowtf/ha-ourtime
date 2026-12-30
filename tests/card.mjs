@@ -147,6 +147,70 @@ try {
       width,
     );
   }
+  if (process.argv[3]) {
+    const weather = JSON.parse(readFileSync(process.argv[3], "utf8"));
+    const show = async (attrs) =>
+      page.evaluate((attrs) => {
+        const c = window.card;
+        c.hass = {
+          ...c.api,
+          states: { "sensor.ourtime_board": { state: "3", attributes: attrs } },
+        };
+        c.setConfig({ person: "d" });
+      }, attrs);
+    for (const width of [320, 390, 900]) {
+      await page.setViewportSize({ width, height: 800 });
+      await show(weather);
+      assert.equal(await page.locator(".hero h3").innerText(), "Park");
+      assert.match(
+        await page.locator(".today-note").innerText(),
+        /Leicht bewölkt/,
+      );
+      assert.equal(
+        await page.getByRole("button", { name: "Andere Idee" }).count(),
+        0,
+      );
+      await page.locator(".later").evaluate((el) => (el.open = true));
+      assert.match(await page.locator(".later").innerText(), /Wetter passt/);
+      await widthOk();
+      await show({
+        ...weather,
+        ideas: weather.ideas.map((i) => ({
+          ...i,
+          today_status: i.title === "Park" ? "time" : "unknown",
+        })),
+        today_weather: null,
+      });
+      assert.equal(await page.locator(".hero").count(), 0);
+      assert.match(
+        await page.locator(".body").innerText(),
+        /Wetter nicht verfügbar/,
+      );
+      await page.locator(".later").evaluate((el) => (el.open = true));
+      assert.match(
+        await page.locator(".later").innerText(),
+        /Außerhalb des Zeitfensters/,
+      );
+      await widthOk();
+      await show({
+        ...weather,
+        ideas: weather.ideas.map((i) =>
+          i.title === "Knete"
+            ? { ...i, today_status: "planned", due_days: 0 }
+            : i,
+        ),
+      });
+      assert.equal(await page.locator(".hero h3").innerText(), "Knete");
+      assert.match(
+        await page.locator(".hero").innerText(),
+        /FÜR HEUTE GEPLANT/,
+      );
+      await widthOk();
+    }
+    console.log(
+      "PASS weather, empty state, time window, planned priority and complete list at 320, 390 and 900 px",
+    );
+  }
   await page.evaluate(() => window.card.setConfig({ read_only: true }));
   assert.equal(await page.getByRole("button", { name: "Erledigt" }).count(), 0);
   await page.evaluate(() => {

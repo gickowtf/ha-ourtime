@@ -9,6 +9,8 @@ from datetime import UTC, date, datetime, timedelta
 
 import yaml
 
+from .today import LABELS, candidates, context, status
+
 FOLDERS = {
     "People": "person",
     "Groups": "group",
@@ -266,10 +268,12 @@ def new_row(
 class Board:
     """One view shared by the card, voice actions, sensors and native lists."""
 
-    def __init__(self, rows, now, options):
+    def __init__(self, rows, now, options, weather=None):
         self.rows = rows
         self.today = now.date()
         self.now = now
+        self.rules = options.get("today_rules", [])
+        self.decisions, self.weather = context(now, self.rules, weather)
         self.people = {
             k: r["title"]
             for k, r in rows.items()
@@ -378,12 +382,14 @@ class Board:
                 due_days=(self.today - date.fromisoformat(due)).days if due else None,
                 **self.last_together(plan, planned, pending),
             )
+            item["today_status"] = status(item, self.decisions)
             self.ideas.append(item)
         self.ideas.sort(key=lambda i: (-self.score(i), i["title"].casefold(), i["id"]))
         for key, stats in self.stats.items():
             subset = [i for i in self.ideas if not key or key in i["people"]]
             stats["open"] = len(subset)
-            stats["suggestion"] = subset[0]["title"][:250] if subset else None
+            choices = candidates(subset)
+            stats["suggestion"] = choices[0]["title"][:250] if choices else None
 
     def measure(self, pid):
         logs = [e for e in self.events if not pid or pid in e["people"]]
@@ -477,16 +483,13 @@ class Board:
 
     def suggest(self, people=(), minutes=0, skip=""):
         selected = self.resolve(people)
-        return next(
-            (
-                i
-                for i in self.ideas
-                if i["uid"] != skip
-                and all(p in i["people"] for p in selected)
-                and (not minutes or not i["minutes"] or i["minutes"] <= minutes)
-            ),
-            None,
-        )
+        subset = [
+            i
+            for i in self.ideas
+            if all(p in i["people"] for p in selected)
+            and (not minutes or not i["minutes"] or i["minutes"] <= minutes)
+        ]
+        return next((i for i in candidates(subset) if i["uid"] != skip), None)
 
     def make(self, action, data):
         if not self.writable:
@@ -566,6 +569,7 @@ class Board:
     def public(self):
         return {
             "ourtime_board": 1,
+            "today_weather": LABELS[self.weather][0] if self.weather else None,
             "writable": self.writable,
             "owner": self.owner,
             "include": self.include,

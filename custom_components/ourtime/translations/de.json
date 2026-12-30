@@ -27,16 +27,22 @@
     "step": {
       "init": {
         "title": "ourTime",
-        "description": "Aktiviere Schreiben erst nach der Prüfung. Die persönliche Liste fügt ihren Namensgeber hinzu. In der Karte kannst du die Teilnehmer vor dem Speichern anpassen.",
+        "description": "Aktiviere Schreiben erst nach der Prüfung. Die persönliche Liste fügt ihren Namensgeber hinzu. In der Karte kannst du die Teilnehmer vor dem Speichern anpassen.\n\nFür heute haben heutige Termine Vorrang. Sonst gelten die Regeln für Wetter und Startzeit. Gleiche Uhrzeiten erlauben den ganzen Tag. Je Kategorie genügt eine passende Regel. Fehlt die Auswahl, lege in Obsidian zuerst Kategorien an und synchronisiere sie.",
         "data": {
           "write": "Neue Markdown-Dateien schreiben",
           "owner": "Standardinitiator",
           "include": "Initiator standardmäßig hinzufügen",
           "gap": "Zeit seit der letzten gemeinsamen Aktivität (×)",
           "age": "Alter der Idee (×)",
-          "interval": "Abrufintervall in Sekunden"
+          "interval": "Abrufintervall in Sekunden",
+          "weather_entity": "Für heute · Wetter-Entität",
+          "today_rules": "Für heute · Regeln nach Kategorie"
         }
       }
+    },
+    "error": {
+      "missing_weather": "Wähle für Wetterregeln eine Wetter-Entität oder entferne die Wetterbedingungen.",
+      "invalid_weather": "Bitte eine weather-Entität auswählen."
     }
   }
 }

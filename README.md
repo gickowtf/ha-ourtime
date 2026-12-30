@@ -6,6 +6,17 @@ Bring your ourTime ideas into Home Assistant. Filter the dashboard by person, gr
 
 The integration connects directly to an ourTime folder on Nextcloud over HTTPS WebDAV. It works while Obsidian is closed. No extra server or AI service is needed. The dashboard card is included and its controls are currently in German.
 
+## For today · Weather and time
+
+Assign categories to ideas in ourTime and let them sync. Open **Settings → Devices & services → ourTime → Configure**. Choose an existing `weather` entity and add category rules under **For today**. The rule editor appears once categories are available. Time-only rules work without a weather entity.
+
+For example, allow Playground from 09:00 until 19:00 in fair weather. Allow Crafts all day in rain by setting both times to 00:00. Leave weather empty for an evening reading window from 18:00 until 20:30.
+
+- Start times are inclusive and end times exclusive in Home Assistant local time. Windows may cross midnight. Equal times mean all day. Weather and start time must match the same rule. A single matching rule per category is enough.
+- Choose one or more weather states. Fair covers sunny and partly cloudy. Dry adds cloudy and clear night. Rain includes heavy rain, lightning with rain and sleet. Conditions use current weather. If data is unavailable, ideas requiring weather wait until it returns.
+- Within the selected people and time budget, plans with a preferred date or repeat due today take precedence regardless of time and weather. This uses ourTime dates only. Otherwise the usual ranking applies to eligible ideas including overdue plans. Future dates wait until their day. Ideas without a matching category rule set are unrestricted.
+- The card, suggestion sensors and `ourtime.suggest` including Assist and notification examples share these rules. Other open ideas stay accessible in the expandable list and in the native to-do lists. Weather changes and time boundaries update suggestions locally without an extra WebDAV request.
+
 ## Why this idea comes up today
 
 Set a priority when adding an idea. Choose Someday, Would be nice, Close to my heart or Promised. Existing ideas default to Would be nice. Suggestions show the age of this round, the last shared activity and the preferred date, if set.
@@ -14,7 +25,7 @@ If you take part, only moments with both you and the other participant count tow
 
 On completion, keep the current schedule or choose once, immediately, in one week, in one month or a custom interval. The question appears when the last part of a shared round is completed.
 
-Update all Obsidian devices to 0.1.4 and the integration to 0.1.1, restart Home Assistant and reload the dashboard. Native to-do lists and push actions keep the existing schedule.
+Update all Obsidian devices to 0.1.4 or newer and the integration to 0.1.2, restart Home Assistant and reload the dashboard. Native to-do lists and push actions keep the existing schedule.
 
 ## Installation
 
@@ -33,7 +44,7 @@ This version targets Home Assistant 2026.12 and the schema used by ourTime for O
 type: custom:ourtime-card
 ```
 
-If the card is missing, check that `/ourtime-static/ourtime-card.js` serves JavaScript. If it does, register `/ourtime-static/ourtime-card.js?v=0.1.1` once as a JavaScript module under **Settings → Dashboards → ⋮ → Resources** and reload the page.
+If the card is missing, check that `/ourtime-static/ourtime-card.js` serves JavaScript. If it does, register `/ourtime-static/ourtime-card.js?v=0.1.2` once as a JavaScript module under **Settings → Dashboards → ⋮ → Resources** and reload the page.
 
 ## Recording shared activities
 

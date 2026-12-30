@@ -58,6 +58,7 @@ async def async_setup(hass, config):
 async def async_setup_entry(hass, entry):
     coordinator = entry.runtime_data = Coordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
+    coordinator.track_context()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     async def handle(call):
@@ -86,6 +87,7 @@ async def async_setup_entry(hass, entry):
         if call.service == "suggest":
             if not coordinator.last_update_success:
                 raise ServiceValidationError("WebDAV nicht erreichbar.")
+            coordinator.update_context(None)
             board = coordinator.data
             try:
                 item = board.suggest(**call.data)

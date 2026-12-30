@@ -5,6 +5,7 @@ node_modules/
 __pycache__/
 *.pyc
 board.json
+weather-board.json
 generated.json
 
 # Private Home Assistant configuration

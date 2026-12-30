@@ -1,11 +1,13 @@
 from homeassistant import config_entries
 from homeassistant.core import callback
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import DEFAULTS, DOMAIN, vol
 from .dav import AuthError, DavError, WebDAV, base_url
 from .model import Invalid
+from .today import LABELS
 
 
 class OurTimeFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -70,18 +72,96 @@ class OurTimeFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return await self.async_step_user(user_input)
 
 
+def rule_selector(categories, language):
+    lang = 0 if language == "de" else 1
+    fields = {
+        "category": {
+            "label": ("Kategorie", "Category")[lang],
+            "required": True,
+            "selector": selector.SelectSelector(
+                {
+                    "options": [
+                        {"value": key, "label": name}
+                        for key, name in categories.items()
+                    ]
+                }
+            ),
+        },
+        "start": {
+            "label": ("Von (einschließlich)", "From (inclusive)")[lang],
+            "default": "00:00:00",
+            "selector": selector.TimeSelector(),
+        },
+        "end": {
+            "label": ("Bis (ausschließlich)", "Until (exclusive)")[lang],
+            "default": "00:00:00",
+            "selector": selector.TimeSelector(),
+        },
+        "conditions": {
+            "label": (
+                "Passendes Wetter · leer für jedes Wetter",
+                "Allowed weather · leave empty for any weather",
+            )[lang],
+            "selector": selector.SelectSelector(
+                {
+                    "options": [
+                        {"value": code, "label": names[lang]}
+                        for code, names in LABELS.items()
+                    ],
+                    "multiple": True,
+                }
+            ),
+        },
+    }
+    return selector.ObjectSelector(
+        {"multiple": True, "fields": fields, "label_field": "category"}
+    )
+
+
 class Options(config_entries.OptionsFlowWithReload):
     async def async_step_init(self, user_input=None):
-        if user_input is not None:
-            user_input["interval"] = int(user_input["interval"])
-            if user_input["owner"] == "-":
-                user_input["owner"] = ""
-            return self.async_create_entry(title="", data=user_input)
+        errors = {}
         cfg = {**DEFAULTS, **self.config_entry.options}
-        people = self.config_entry.runtime_data.data.people
-        choices = {"-": "—", **people}
+        board = self.config_entry.runtime_data.data
+        categories = dict(board.categories)
+        for rule in cfg.get("today_rules", []):
+            key = rule["category"]
+            categories.setdefault(key, board.rows.get(key, {}).get("title", key))
+        if user_input is not None:
+            rules = user_input.get("today_rules", [])
+            weather = user_input.get("weather_entity", "")
+            if weather and not weather.startswith("weather."):
+                errors["weather_entity"] = "invalid_weather"
+            elif any(r.get("conditions") for r in rules) and not weather:
+                errors["base"] = "missing_weather"
+            else:
+                # HA also accepts times such as 9:00. Persist canonical local times.
+                for rule in rules:
+                    for key in ("start", "end"):
+                        if key in rule:
+                            rule[key] = cv.time(rule[key]).isoformat()
+                user_input["interval"] = int(user_input["interval"])
+                if user_input["owner"] == "-":
+                    user_input["owner"] = ""
+                return self.async_create_entry(title="", data=user_input)
+            cfg = {**DEFAULTS, **user_input}
+        choices = {"-": "—", **board.people}
+        today_fields = {
+            vol.Optional(
+                "weather_entity",
+                description={"suggested_value": cfg.get("weather_entity")},
+            ): selector.EntitySelector({"filter": {"domain": "weather"}})
+        }
+        if categories:
+            today_fields[
+                vol.Optional(
+                    "today_rules",
+                    description={"suggested_value": cfg.get("today_rules", [])},
+                )
+            ] = rule_selector(categories, self.hass.config.language)
         return self.async_show_form(
             step_id="init",
+            errors=errors,
             data_schema=vol.Schema(
                 {
                     vol.Required("write", default=cfg["write"]): bool,
@@ -111,6 +191,7 @@ class Options(config_entries.OptionsFlowWithReload):
                             mode=selector.NumberSelectorMode.BOX,
                         )
                     ),
+                    **today_fields,
                 }
             ),
         )
